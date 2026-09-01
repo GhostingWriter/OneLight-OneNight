@@ -1,4 +1,4 @@
-import { smokingDay, settle, useQuota, QuotaState } from '../miniprogram/src/domain/quota';
+import { smokingDay, settle, useQuota, freshQuota, QuotaState } from '../miniprogram/src/domain/quota';
 
 const D = (s: string) => new Date(s).getTime();
 
@@ -38,5 +38,35 @@ describe('useQuota', () => {
   });
   test('当日第二次返回 null', () => {
     expect(useQuota({ ...base, dayUsed: true }, D('2026-09-01T22:00:00'))).toBeNull();
+  });
+});
+
+describe('加固', () => {
+  test('已抽日结算（非零种子）：烟票保留，连忍清零', () => {
+    const r = settle({ ...base, dayUsed: true, tickets: 5, restraintStreak: 3 }, D('2026-09-02T04:00:00'));
+    expect(r).toEqual({ currentDay: '2026-09-02', dayUsed: false, tickets: 5, restraintStreak: 0 });
+  });
+  test('缺席多天（非零种子）：烟票保留，连忍清零', () => {
+    const r = settle({ ...base, tickets: 5, restraintStreak: 3 }, D('2026-09-05T10:00:00'));
+    expect(r.tickets).toBe(5);
+    expect(r.restraintStreak).toBe(0);
+  });
+  test('连续克制（非零种子）：+1 票，连忍+1', () => {
+    const r = settle({ ...base, tickets: 2, restraintStreak: 4 }, D('2026-09-02T04:00:00'));
+    expect(r.tickets).toBe(3);
+    expect(r.restraintStreak).toBe(5);
+  });
+  test('同日结算返回原引用（identity）', () => {
+    expect(settle(base, D('2026-09-01T12:00:00'))).toBe(base);
+  });
+  test('跨天 useQuota：昨日已抽标记先被 settle 清除', () => {
+    const r = useQuota({ ...base, dayUsed: true }, D('2026-09-02T09:00:00'))!;
+    expect(r).not.toBeNull();
+    expect(r.dayUsed).toBe(true);
+    expect(r.currentDay).toBe('2026-09-02');
+  });
+  test('freshQuota：全新零种子状态', () => {
+    expect(freshQuota(D('2026-09-01T10:00:00')))
+      .toEqual({ currentDay: '2026-09-01', dayUsed: false, tickets: 0, restraintStreak: 0 });
   });
 });

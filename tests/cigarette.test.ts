@@ -47,3 +47,62 @@ test('烧尽自动 burnt，掐灭进入 stubbed', () => {
   s2 = stubOut(s2);
   expect(s2.phase).toBe('stubbed');
 });
+
+describe('加固', () => {
+  test('超大 dt 单次 tick：直接烧尽，灰满 4 段且进度归零', () => {
+    const s = tick(light(initialCig), spec, 3600);
+    expect(s.burn).toBe(1);
+    expect(s.phase).toBe('burnt');
+    expect(s.ashSegments).toBe(4);
+    expect(s.ashProgress).toBe(0);
+  });
+
+  test('非正/NaN 步长不推进：返回原引用', () => {
+    const lit = light(initialCig);
+    expect(tick(lit, spec, 0)).toBe(lit);
+    expect(tick(lit, spec, -5)).toBe(lit);
+    expect(tick(lit, spec, NaN)).toBe(lit);
+  });
+
+  test('两个 180s tick 恰好烧尽：burn 精确到 1 → burnt，灰 4 段', () => {
+    let s = light(initialCig);
+    s = tick(s, spec, 180);
+    expect(s.phase).toBe('burning');
+    expect(s.ashSegments).toBe(2);
+    s = tick(s, spec, 180);
+    expect(s.phase).toBe('burnt');
+    expect(s.burn).toBe(1);
+    expect(s.ashSegments).toBe(4);
+    expect(s.ashProgress).toBe(0);
+  });
+
+  test('灰满（ashSegments=4）中途状态下：ashProgress 不再累计，燃烧继续', () => {
+    // 线性 tick 路径下灰总进度恒为 4*burn，灰满必然伴随烧尽（上一测试）；
+    // burn<1 且灰满只能来自持久化/外部构造状态，此处钉住该分支契约。
+    let s: CigState = { ...light(initialCig), burn: 0.5, ashSegments: 4, ashProgress: 0 };
+    s = tick(s, spec, 1);
+    expect(s.ashSegments).toBe(4);
+    expect(s.ashProgress).toBe(0);
+    expect(s.burn).toBeGreaterThan(0.5);
+    expect(s.burn).toBeLessThan(1);
+    expect(s.phase).toBe('burning');
+  });
+
+  test('吸气中掐灭 → stubbed', () => {
+    const s = stubOut(inhaleStart(light(initialCig)));
+    expect(s.phase).toBe('stubbed');
+  });
+
+  test('无操作返回原引用：已燃再 light、未燃 stubOut', () => {
+    const lit = light(initialCig);
+    expect(light(lit)).toBe(lit);
+    expect(stubOut(initialCig)).toBe(initialCig);
+  });
+
+  test('线性性：60 次 1s tick 与 1 次 60s tick 的 burn 一致（误差 < 1e-9）', () => {
+    let stepped = light(initialCig);
+    for (let i = 0; i < 60; i++) stepped = tick(stepped, spec, 1);
+    const burst = tick(light(initialCig), spec, 60);
+    expect(Math.abs(stepped.burn - burst.burn)).toBeLessThan(1e-9);
+  });
+});

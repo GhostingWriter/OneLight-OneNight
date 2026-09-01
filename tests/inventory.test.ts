@@ -25,3 +25,25 @@ test('烟票买煤油机并切换激活', () => {
   expect(inv2.activeLighterId).toBe('brass');
   expect(setActive(r.inventory, 'brass')).toEqual(r.inventory);  // 未拥有不可激活
 });
+
+describe('加固', () => {
+  test('未拥有打火机 setActive 返回原引用（同一对象，未变）', () => {
+    const inv = initialInventory();
+    expect(setActive(inv, 'brass')).toBe(inv);
+  });
+
+  test('consumeCig 白桥（配额款）返回原引用', () => {
+    const inv = initialInventory();
+    expect(consumeCig(inv, 'baiqiao')).toBe(inv);
+  });
+
+  test('buyCig 配额款不可购买（即使票充足）', () => {
+    expect(buyCig(initialInventory(), 'baiqiao', 99)).toBeNull();
+  });
+
+  test('buyLighter 已拥有同款 → null', () => {
+    const r = buyLighter(initialInventory(), 'brass', 7)!;
+    expect(r.inventory.lighters.filter((l) => l.specId === 'brass')).toHaveLength(1);
+    expect(buyLighter(r.inventory, 'brass', 7)).toBeNull();
+  });
+});

@@ -23,6 +23,7 @@ export function inhaleEnd(s: CigState): CigState {
 }
 
 export function tick(s: CigState, spec: CigSpec, dtSec: number): CigState {
+  if (!(dtSec > 0)) return s;   // 非正/NaN 步长不推进（调用方仍应钳制 dt）
   if (s.phase !== 'burning' && s.phase !== 'inhaling') return s;
   const total = spec.burnMinutes * 60;
   const rate = s.phase === 'inhaling' ? spec.puffAccel : 1;
