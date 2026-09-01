@@ -1,0 +1,115 @@
+// 仪式链导演：PICK → STRIKE → LIGHT → SMOKE → STUB → ARCHIVE
+// 输入 = 手势事件 + 每帧 tick；输出 = 舞台指令 + UI 提示文案
+import { CigState, initialCig, light, inhaleStart, inhaleEnd, tick, flick, stubOut } from '../domain/cigarette';
+import { LighterState, newLighter, strike as strikeLighter } from '../domain/lighter';
+import { CigSpec, LighterSpec } from '../domain/types';
+
+export type StagePhase = 'PICK' | 'STRIKE' | 'LIGHT' | 'SMOKE' | 'STUB' | 'ARCHIVE';
+
+export interface DirectorDeps {
+  cigSpec: CigSpec;
+  lighterSpec: LighterSpec;
+  onHint: (text: string) => void;
+  onPhase: (p: StagePhase) => void;
+  onFinish: (result: { cig: CigState; seconds: number }) => void;
+}
+
+export class Director {
+  phase: StagePhase = 'PICK';
+  cig: CigState = initialCig;
+  lighter: LighterState;
+  lighterLit = false;      // 打火机火苗是否在燃
+  inhaling = false;
+  private startTs = 0;
+  private lighterLitSince = 0;
+
+  constructor(private deps: DirectorDeps) {
+    this.lighter = newLighter(deps.lighterSpec);
+    this.enter('PICK');
+  }
+
+  private enter(p: StagePhase) {
+    this.phase = p;
+    this.deps.onPhase(p);
+    const hints: Record<StagePhase, string> = {
+      PICK: '选好烟了。拿出打火机',
+      STRIKE: '在火石轮上快速上滑 · 搓出火来',
+      LIGHT: '把烟凑近火苗，按住吸气点燃',
+      SMOKE: '按住 · 深吸一口\n轻点 · 弹灰\n滑向烟灰缸 · 掐灭',
+      STUB: '在烟灰缸里按住旋转 · 掐灭它',
+      ARCHIVE: '今天的额度用完了，早点休息。',
+    };
+    this.deps.onHint(hints[p]);
+  }
+
+  /** 手势事件入口 */
+  onGesture(g: { kind: string; dx?: number; dy?: number }) {
+    switch (this.phase) {
+      case 'PICK':
+        if (g.kind === 'flick' || g.kind === 'strike') this.enter('STRIKE');
+        break;
+      case 'STRIKE':
+        if (g.kind === 'strike') this.doStrike();
+        break;
+      case 'LIGHT':
+        if (g.kind === 'inhale-start') {
+          this.cig = light(this.cig);
+          this.inhaling = true;
+          this.extinguishLighterAfterFill();
+          this.enter('SMOKE');
+          this.startTs = Date.now();
+        }
+        break;
+      case 'SMOKE':
+        if (g.kind === 'inhale-start' && this.cig.phase === 'burning') {
+          this.cig = inhaleStart(this.cig); this.inhaling = true;
+        }
+        if (g.kind === 'inhale-end') { this.cig = inhaleEnd(this.cig); this.inhaling = false; }
+        if (g.kind === 'flick') this.doFlick();
+        if (g.kind === 'exhale') { /* 吐烟方向由页面取 dx/dy 交给 FX */ }
+        if (g.kind === 'strike' || (g.kind === 'exhale' && (g.dy ?? 0) > 120)) this.enter('STUB');
+        break;
+      case 'STUB':
+        if (g.kind === 'inhale-start') {
+          this.cig = stubOut(this.cig);
+          this.enter('ARCHIVE');
+          this.deps.onFinish({ cig: this.cig, seconds: Math.round((Date.now() - this.startTs) / 1000) });
+        }
+        break;
+    }
+  }
+
+  private doStrike() {
+    const r = strikeLighter(this.deps.lighterSpec, this.lighter, 0 /* P0 车内 windLevel=0 */);
+    this.lighter = r.state;
+    if (r.ok) { this.lighterLit = true; this.lighterLitSince = Date.now(); this.enter('LIGHT'); }
+    // 失败：停在 STRIKE，火星已由页面触发 FX（sparked=r.sparked）
+  }
+
+  private extinguishLighterAfterFill() { this.lighterLit = false; }
+
+  private doFlick() { /* 结果由页面读取 director.cig 前后差值驱动灰屑 FX */ }
+
+  /** 每帧推进（页面循环调用） */
+  frame(dtSec: number) {
+    if (this.phase === 'SMOKE' || this.phase === 'LIGHT') {
+      this.cig = tick(this.cig, this.deps.cigSpec, dtSec);
+      if (this.cig.phase === 'burnt') {
+        this.enter('ARCHIVE');
+        this.deps.onFinish({ cig: this.cig, seconds: Math.round((Date.now() - this.startTs) / 1000) });
+      }
+    }
+    // 打火机火苗 3 秒后自熄（未点烟）
+    if (this.lighterLit && Date.now() - this.lighterLitSince > 3000 && this.phase !== 'LIGHT') {
+      this.lighterLit = false;
+      if (this.phase === 'STRIKE') { /* 停留 */ }
+    }
+    if (this.phase === 'LIGHT' && !this.lighterLit) this.lighterLit = true; // LIGHT 阶段保持火苗
+  }
+
+  flickAsh(): number {
+    const before = this.cig.ashSegments;
+    this.cig = flick(this.cig).state;
+    return before - this.cig.ashSegments;
+  }
+}
