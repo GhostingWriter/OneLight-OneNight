@@ -1,1 +1,2 @@
-<view></view>
+<canvas type="webgl" id="gl" class="gl"></canvas>
+<view class="tip">three-platformize Spike：{{fps}} fps / r{{rev}}</view>

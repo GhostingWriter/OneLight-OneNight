@@ -1,0 +1,2 @@
+.gl { width: 100vw; height: 80vh; display: block; }
+.tip { text-align: center; padding: 24rpx; color: #d4b06a; }
