@@ -46,5 +46,13 @@ export const SCENES = [
   },
 ];
 
-export const cigById = (id: string) => CIGARETTES.find((c) => c.id === id) ?? CIGARETTES[0];
-export const lighterById = (id: string) => LIGHTERS.find((l) => l.id === id) ?? LIGHTERS[0];
+export const cigById = (id: string): CigSpec => {
+  const hit = CIGARETTES.find((c) => c.id === id);
+  if (!hit) { console.warn('catalog miss, falling back:', id); return CIGARETTES[0]; }
+  return hit;
+};
+export const lighterById = (id: string): LighterSpec => {
+  const hit = LIGHTERS.find((l) => l.id === id);
+  if (!hit) { console.warn('catalog miss, falling back:', id); return LIGHTERS[0]; }
+  return hit;
+};

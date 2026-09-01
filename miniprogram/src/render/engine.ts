@@ -16,7 +16,6 @@ export class Engine {
   private canvas: any;
   private lastT = Date.now();
   private running = false;
-  private rafId = 0;
 
   constructor(canvas: any, logicalWidth?: number, logicalHeight?: number) {
     const info = wx.getSystemInfoSync();
@@ -33,11 +32,6 @@ export class Engine {
     this.camera.position.set(0, 0, 6);
   }
 
-  /** 逻辑宽高（CSS px），供粒子系统 setSizeFactor(canvas.height*0.5) 等使用 */
-  get logicalSize(): { width: number; height: number } {
-    return { width: this.canvas.width / this.renderer.getPixelRatio(), height: this.canvas.height / this.renderer.getPixelRatio() };
-  }
-
   start(update: (dtSec: number, tMs: number) => void) {
     if (this.running) return;
     this.running = true;
@@ -48,9 +42,10 @@ export class Engine {
       this.lastT = t;
       update(dt, t);
       this.renderer.render(this.scene, this.camera);
-      this.rafId = this.canvas.requestAnimationFrame(loop);
+      // wx canvas 的 RAF 在本 port 无 cancel：停止仅靠 running 守卫
+      this.canvas.requestAnimationFrame(loop);
     };
-    this.rafId = this.canvas.requestAnimationFrame(loop);
+    this.canvas.requestAnimationFrame(loop);
   }
 
   stop() { this.running = false; }

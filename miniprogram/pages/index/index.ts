@@ -1,8 +1,9 @@
 // B1: Engine 驱动的 demo 页（行为与 S3 一致：旋转打火机 + 烟/火粒子 + fps）
+// 相机在页内覆写回 S3 原参数（fov 45 / z=5）；Engine 默认 fov 42 / z=6 是仪式页取景
 import * as THREE from 'three-platformize';
 import { createBrassCourier } from '../../src/render/assets/brassCourier';
 import { ParticleSystem, disposeSharedSpriteTexture } from '../../src/render/particleCore';
-import { Engine } from '../../src/render/engine';
+import { Engine, acquireWebglCanvas } from '../../src/render/engine';
 
 // 发射速率（个/秒）：烟 60/s；火 42/s（≈ 原每帧 60fps 下 70% 概率发射）
 const SMOKE_RATE = 60, FLAME_RATE = 42;
@@ -16,10 +17,14 @@ Page({
   flame: null as ParticleSystem | null,
 
   async onReady() {
-    const canvas = await this.getCanvas('#gl');
+    const canvas = await acquireWebglCanvas(this, '#gl');
     // canvas 元素为 100vw × 80vh：显式传逻辑尺寸（Engine 内部恰好 ×dpr 一次，勿手动改 canvas.width）
     const info = wx.getSystemInfoSync();
     const engine = new Engine(canvas, info.windowWidth, info.windowHeight * 0.8);
+    // 覆写回 S3 原相机（fov 45 / z=5），保证 demo 与 S3 逐像素对照成立
+    engine.camera.fov = 45;
+    engine.camera.position.set(0, 0, 5);
+    engine.camera.updateProjectionMatrix();
     this.engine = engine;
 
     engine.scene.add(new THREE.HemisphereLight(0x8a7a5c, 0x11100e, 1.2));
@@ -76,24 +81,12 @@ Page({
   },
 
   onUnload() {
+    this.engine?.stop(); // 先停帧：确保不再有渲染回调触碰资源，再逐一释放
     this.smoke?.dispose();
     this.flame?.dispose();
     this.smoke = null; this.flame = null;
     disposeSharedSpriteTexture();
     this.engine?.dispose();
     this.engine = null;
-  },
-
-  getCanvas(id: string): Promise<any> {
-    return new Promise((resolve, reject) =>
-      wx.createSelectorQuery().in(this as any)
-        .select(id).fields({ node: true }).exec((res) => {
-          if (!res || !res[0] || !res[0].node) {
-            reject(new Error(`getCanvas(${id}) failed: selector query returned no canvas node (res=${JSON.stringify(res)})`));
-            return;
-          }
-          resolve(res[0].node);
-        })
-    );
   }
 });
