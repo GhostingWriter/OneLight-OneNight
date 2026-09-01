@@ -30,7 +30,7 @@ export class RitualStage {
     this.lighter = new LighterMesh(lighterSpec);
     // 取景（相机 (0,0,6) fov42，d≈2.6 处半宽 0.46-0.58）：工作部件（轮/火口）必须入画
     const lighterPos = lighterSpec.kind === 'kerosene'
-      ? new THREE.Vector3(-0.05, -0.85, 3.4)   // 黄铜信使高约 2.05：工作端在上半，下半允许出画裁切
+      ? new THREE.Vector3(-0.12, -0.85, 3.4)  // 黄铜信使高约 2.05：工作端在上半，下半允许出画裁切
       : new THREE.Vector3(0.24, -0.45, 3.4);   // 蓝盒矮（1.1）：整体入画，居右下
     this.lighter.group.position.copy(lighterPos);
     scene.add(this.lighter.group);
@@ -46,7 +46,11 @@ export class RitualStage {
     this.fx.update();
   }
 
-  /** 吐烟方向：手指滑动向量（世界系 xz→舞台系） */
+  /** 释放本舞台拥有的资源（粒子系统）。烟支/打火机网格的 geo/mat 随画布销毁
+   *  由引擎侧统一回收——本类不持有其所有权，不越权释放。 */
+  dispose() { this.fx.dispose(); }
+
+  /** 吐烟方向：手指滑动向量（屏幕系 x,y → 世界系 x,y，y 翻转） */
   static swipeToDir(dx: number, dy: number): THREE.Vector3 {
     const v = new THREE.Vector3(dx, -dy, 0);   // 屏幕系 y 向下为正 → 世界系翻转
     if (v.lengthSq() < 0.01) v.set(0, 1, 0);

@@ -9,6 +9,7 @@ export const store = new GameStore(wxStorage);
 export async function ensureSettled(): Promise<SaveData> {
   const d = await store.load();
   const quota = settle(d.quota, Date.now());
-  if (quota !== d.quota) return store.mutate((x) => ({ ...x, quota }));
-  return d;
+  if (quota === d.quota) return d;
+  // 在 mutate 内重算：load 到 mutate 执行之间存档可能已被变更，不能用陈旧快照覆盖
+  return store.mutate((x) => ({ ...x, quota: settle(x.quota, Date.now()) }));
 }
