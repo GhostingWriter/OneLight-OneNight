@@ -36,7 +36,7 @@
 
 ### 步骤 2：构建 npm
 - **操作**：菜单 工具 → 构建 npm。
-- **预期**：提示构建成功，生成 `miniprogram/miniprogram_npm`。注意：`miniprogram_npm` **不入库**（已在 .gitignore 中排除），仅在无头开发机的本地工作副本中存在过且经过手工裁剪（去掉了 examples/tools/extensions/src/Markdown/lockfile）；任何人克隆仓库后都需在开发者工具执行 构建 npm。构建 npm 会**整包从 node_modules 重建** three-platformize，目录体积会比裁剪版变大，属正常——`app.json` 的 `packOptions.ignore` 已把 examples/tools 等排除在上传包之外。
+- **预期**：提示构建成功，生成 `miniprogram/miniprogram_npm`。注意：`miniprogram_npm` **不入库**（已在 .gitignore 中排除），仅在无头开发机的本地工作副本中存在过且经过手工裁剪（去掉了 examples/tools/extensions/src/Markdown/lockfile）；任何人克隆仓库后都需在开发者工具执行 构建 npm。构建 npm 会**整包从 node_modules 重建** three-platformize，目录体积会比裁剪版变大，属正常——`project.config.json` 的 `packOptions.ignore` 已把 examples/tools 等排除在上传包之外。
 
 ### 步骤 3：模拟器走查（验收清单 A 节）
 - **操作**：按 [docs/acceptance-p0.md](./acceptance-p0.md) 的 A 节逐项过：首启年龄门槛 → 今日页（配额 1 / 烟票 0 / 连忍 0）→ 仪式链全流程（搓轮→火苗→按住点燃→吸气→弹灰→吐烟→下滑掐灭）→ 回首页配额归零 → 烟灰缸 +1 → 当日重进被拒 → 仓库页按钮态 → 音效开关持久化 → 分享标题。
@@ -57,7 +57,7 @@
 ### 步骤 7：代码依赖分析（主包体积）
 - **操作**：菜单 工具 → 代码依赖分析（首次可能需编译产物，稍等）。
 - **预期**：主包 ≤ 2MB。截图贴入 docs/perf-log.md。若超标，见第 4 节排查。
-- **体积预检参考（2026-09-02 无头环境实测）**：业务代码+资源 ≈ 414KB（其中音效 244KB）；three-platformize 按 `main` 入口仅使用 `build/three.js`（1.14MB 未压缩），`build/three.module.js` 与 `build/three.min.js` 为不参与小程序解析的死重量（合计 ≈1.75MB），已加入 `app.json` `packOptions.ignore` 排除出上传包。据此上传前估算：414KB + 1169KB ≈ 1.55MB（未开压缩），配合 `project.config.json` 的 `"minified": true` 上传期压缩应稳定低于 2MB。
+- **体积预检参考（2026-09-02 无头环境实测）**：业务代码+资源 ≈ 414KB（其中音效 244KB）；three-platformize 按 `main` 入口仅使用 `build/three.js`（1.14MB 未压缩），`build/three.module.js` 与 `build/three.min.js` 为不参与小程序解析的死重量（合计 ≈1.75MB），已加入 `project.config.json` `packOptions.ignore` 排除出上传包。据此上传前估算：414KB + 1169KB ≈ 1.55MB（未开压缩），配合 `project.config.json` 的 `"minified": true` 上传期压缩应稳定低于 2MB。
 
 ### 步骤 8：时间改刻结算（跨日克制奖励）
 - **操作**：真机（或模拟器所在系统）把系统时间改到**次日 04:01 之后**（04:00 起算新的一天，03:59 仍属前一天），杀进程重进小程序。
@@ -108,4 +108,4 @@
 | 模拟器/真机**黑屏** | 检查基础库版本：project.config.json 的 `libVersion` 为 3.0.0，可尝试降到 2.33.0 复测（详情面板 → 本地设置/调试基础库）。 |
 | **构建 npm 报错** | 删除整个 `miniprogram/miniprogram_npm` 目录后重试 工具 → 构建 npm（该目录是可再生产物，重建无风险）。 |
 | **帧率不达标** | 把 `miniprogram/src/render/particles.ts` 中各粒子系统的 `max` 上限减半复测（侧流烟 300→150、吐烟 500→250、火苗 220→110、火星 90→45、灰屑 150→75，类比 S3 阶段 600→300 的降级路径），并把前后帧率记入 docs/perf-log.md。 |
-| **主包体积超标** | 确认 构建 npm 后 app.json `packOptions.ignore` 仍生效（依赖分析里不应出现 examples/tools 目录）；仍超则进一步裁剪未用模块。 |
+| **主包体积超标** | 确认 构建 npm 后 project.config.json `packOptions.ignore` 仍生效（依赖分析里不应出现 examples/tools 目录）；仍超则进一步裁剪未用模块。 |

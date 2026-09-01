@@ -1,12 +1,47 @@
 {
-  "appid": "touristappid",
+  "appid": "wxd1cbf4ba1b60b3de",
   "compileType": "miniprogram",
   "miniprogramRoot": "miniprogram/",
   "projectname": "jiegehuo",
   "setting": {
-    "useCompilerPlugins": ["typescript"],
+    "useCompilerPlugins": [
+      "typescript"
+    ],
     "minified": true,
-    "urlCheck": false
+    "urlCheck": false,
+    "es6": false,
+    "postcss": false,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "enhance": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
   },
-  "libVersion": "3.0.0"
+  "libVersion": "3.0.0",
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/examples" },
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/tools" },
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/extensions" },
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/src" },
+      { "type": "glob", "value": "miniprogram_npm/three-platformize/**/*.md" },
+      { "type": "file", "value": "miniprogram_npm/three-platformize/pnpm-lock.yaml" },
+      { "type": "file", "value": "miniprogram_npm/three-platformize/build/three.module.js" },
+      { "type": "file", "value": "miniprogram_npm/three-platformize/build/three.min.js" }
+    ],
+    "include": []
+  },
+  "editorSetting": {}
 }

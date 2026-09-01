@@ -16,7 +16,7 @@
   <view class="sec">打火机</view>
   <view wx:for="{{lighters}}" wx:key="id" class="card row-between">
     <view>
-      <view>{{item.name}} <text class="dim">{{item.kind === 'disposable' ? '一次性' : '煤油防风'}}</view>
+      <view>{{item.name}} <text class="dim">{{item.kind === 'disposable' ? '一次性' : '煤油防风'}}</text></view>
       <view class="meta">{{item.blurb}}</view>
       <view class="meta">{{item.statusText}}</view>
     </view>

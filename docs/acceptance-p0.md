@@ -5,7 +5,7 @@
 
 ## A. 开发者工具（模拟器）
 - [ ] 导入项目：开发者工具 → 导入 → 选择仓库根目录（识别 project.config.json，appid 为占位 touristappid，有正式 appid 后替换）
-- [ ] 菜单 工具 → 构建 npm：生成 miniprogram/miniprogram_npm（会整包重建 three-platformize；app.json packOptions.ignore 已排除 examples/tools 等不参与上传）
+- [ ] 菜单 工具 → 构建 npm：生成 miniprogram/miniprogram_npm（会整包重建 three-platformize；project.config.json packOptions.ignore 已排除 examples/tools 等不参与上传）
 - [ ] TypeScript 编译无红色错误，四页（今日/仪式/烟灰缸/仓库）均可打开
 - [ ] 首启：年龄门槛弹窗 → 确认后不再出现；拒绝则退出
 - [ ] 今日页：配额 1 / 烟票 0 / 连忍 0；取火显示「蓝盒一次性」
