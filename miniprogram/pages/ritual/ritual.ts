@@ -4,7 +4,7 @@ import { Engine, acquireWebglCanvas } from '../../src/render/engine';
 import { RitualStage } from '../../src/render/stage';
 import { Director } from '../../src/game/director';
 import { classify, isStationary, TouchSample } from '../../src/game/gesture';
-import { sfx, preloadSfx } from '../../src/game/audio';
+import { sfx, preloadSfx, unloadSfx } from '../../src/game/audio';
 import { ensureSettled, store } from '../../src/game/context';
 import { consumeQuotaForRitual } from '../../src/game/ritualEconomy';
 import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
@@ -189,5 +189,6 @@ Page({
     this.stage?.dispose();
     disposeSharedSpriteTexture();
     this.engine?.dispose();
+    unloadSfx();   // 释放音效池（雨声循环已由 sfx.phase('ARCHIVE') 停止，此处兜底销毁全部上下文）
   },
 });
