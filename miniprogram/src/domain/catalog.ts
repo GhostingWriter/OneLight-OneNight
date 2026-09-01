@@ -46,5 +46,5 @@ export const SCENES = [
   },
 ];
 
-export const cigById = (id: string) => CIGARETTES.find((c) => c.id === id)!;
-export const lighterById = (id: string) => LIGHTERS.find((l) => l.id === id)!;
+export const cigById = (id: string) => CIGARETTES.find((c) => c.id === id) ?? CIGARETTES[0];
+export const lighterById = (id: string) => LIGHTERS.find((l) => l.id === id) ?? LIGHTERS[0];
