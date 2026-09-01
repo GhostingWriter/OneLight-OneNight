@@ -6,22 +6,26 @@ import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
 Page({
   data: {
     quotaLeft: 1, tickets: 0, streak: 0, buttCount: 0,
-    activeCigName: '', activeLighterName: '', canStart: true,
+    activeCigName: '', activeLighterName: '', canStart: true, dayUsed: false,
     soundOn: true, openingCopy: SCENES[0].openingCopy,
   },
 
   async onShow() {
     preloadSfx();
     const d = await ensureSettled();
+    const stockOk = d.inventory.activeCigId === 'baiqiao' || (d.inventory.cigCounts[d.inventory.activeCigId] || 0) > 0;
+    const activeLighter = d.inventory.lighters.find((l) => l.specId === d.inventory.activeLighterId);
+    const lighterDead = activeLighter ? (activeLighter.dead || activeLighter.oil <= 0 || activeLighter.flint <= 0) : false;
     this.setData({
       quotaLeft: d.quota.dayUsed ? 0 : 1,
       tickets: d.quota.tickets,
       streak: d.quota.restraintStreak,
       buttCount: d.ashtray.length,
       activeCigName: cigById(d.inventory.activeCigId).name,
-      activeLighterName: lighterById(d.inventory.activeLighterId).name,
+      activeLighterName: lighterById(d.inventory.activeLighterId).name + (lighterDead ? '（没火了）' : ''),
       soundOn: d.settings.soundOn,
-      canStart: !d.quota.dayUsed,
+      canStart: !d.quota.dayUsed && stockOk,
+      dayUsed: d.quota.dayUsed,
     });
     setSoundOn(d.settings.soundOn);
   },

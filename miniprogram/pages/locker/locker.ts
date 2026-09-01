@@ -15,9 +15,9 @@ Page({
       tickets: d.quota.tickets,
       cigs: CIGARETTES.map((c) => ({
         ...c,
-        count: c.ticketCost > 0 ? d.inventory.cigCounts[c.id] || 0 : Infinity,
+        count: c.ticketCost > 0 ? d.inventory.cigCounts[c.id] || 0 : '∞',
         selected: d.inventory.activeCigId === c.id,
-        selectable: c.ticketCost === 0 || (d.inventory.cigCounts[c.id] || 0) > 0,
+        selectable: c.ticketCost === 0 || (d.inventory.cigCounts[c.id] || 0) > 0 || d.quota.tickets >= c.ticketCost,
       })),
       lighters: LIGHTERS.map((l) => {
         const owned = d.inventory.lighters.find((x) => x.specId === l.id);

@@ -20,7 +20,7 @@
   </view>
 
   <button class="btn-primary main-btn" bindtap="startRitual" disabled="{{!canStart}}">
-    {{canStart ? '点上这一根' : '今天的额度用完了'}}
+    {{canStart ? '点上这一根' : dayUsed ? '今天的额度用完了' : '这支烟抽完了，去仓库'}}
   </button>
 
   <view class="links">
