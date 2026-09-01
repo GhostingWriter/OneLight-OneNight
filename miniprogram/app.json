@@ -1,0 +1,12 @@
+{
+  "pages": ["pages/index/index", "pages/ritual/ritual", "pages/ashtray/ashtray", "pages/locker/locker"],
+  "window": {
+    "navigationBarBackgroundColor": "#0b0b0d",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "借个火",
+    "backgroundColor": "#0b0b0d",
+    "backgroundTextStyle": "dark"
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "sitemapLocation": "sitemap.json"
+}

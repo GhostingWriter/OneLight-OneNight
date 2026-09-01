@@ -1,0 +1,12 @@
+{
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "projectname": "jiegehuo",
+  "setting": {
+    "useCompilerPlugins": ["typescript"],
+    "minified": true,
+    "urlCheck": false
+  },
+  "libVersion": "3.0.0"
+}

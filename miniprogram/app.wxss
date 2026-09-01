@@ -1,0 +1,25 @@
+page {
+  background: #0b0b0d;
+  color: #e8e2d6;
+  font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+}
+.card {
+  background: #15151a;
+  border: 1rpx solid #2a2a30;
+  border-radius: 20rpx;
+  padding: 32rpx;
+}
+.gold { color: #d4b06a; }
+.btn-primary {
+  background: linear-gradient(180deg, #3a3126, #2b241b);
+  border: 1rpx solid #d4b06a;
+  color: #f0e6d2;
+  border-radius: 16rpx;
+}
+.health-warn {
+  color: #b03a2e;
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+  text-align: center;
+  opacity: 0.85;
+}
