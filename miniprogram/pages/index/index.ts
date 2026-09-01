@@ -7,17 +7,15 @@ Page({
     const canvas = await this.getCanvas('#gl');
     const info = wx.getSystemInfoSync();
     const dpr = Math.min(info.pixelRatio, 2);
-    canvas.width = info.windowWidth * dpr;
-    canvas.height = info.windowHeight * 0.8 * dpr;
     const renderer = new THREE.WebGLRenderer({
       canvas,
       context: canvas.getContext('webgl', { alpha: true, antialias: true }),
     });
     renderer.setPixelRatio(dpr);
-    renderer.setSize(canvas.width, canvas.height, false);
+    renderer.setSize(info.windowWidth, info.windowHeight * 0.8, false);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, canvas.width / canvas.height, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(45, info.windowWidth / (info.windowHeight * 0.8), 0.1, 100);
     camera.position.set(0, 0, 5);
 
     scene.add(new THREE.HemisphereLight(0x8a7a5c, 0x11100e, 1.2));
@@ -49,9 +47,15 @@ Page({
     canvas.requestAnimationFrame(loop);
   },
   getCanvas(id: string): Promise<any> {
-    return new Promise((resolve) =>
+    return new Promise((resolve, reject) =>
       wx.createSelectorQuery().in(this as any)
-        .select(id).fields({ node: true }).exec((res) => resolve(res[0].node))
+        .select(id).fields({ node: true }).exec((res) => {
+          if (!res || !res[0] || !res[0].node) {
+            reject(new Error(`getCanvas(${id}) failed: selector query returned no canvas node (res=${JSON.stringify(res)})`));
+            return;
+          }
+          resolve(res[0].node);
+        })
     );
   }
 });
