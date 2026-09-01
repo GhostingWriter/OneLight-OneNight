@@ -26,7 +26,7 @@ Page({
 
     const lighter = createBrassCourier();
     const lid = lighter.getObjectByName('lid')!;
-    lighter.position.y = -0.2; // 取景微调：资产约 1.3 单位高、近似居中
+    lighter.position.y = -0.2; // 取景微调：闭合总高约 2.05（body -0.75~0.75 + lid 0.75~1.3）
     scene.add(lighter);
 
     let frames = 0, last = Date.now(), lastT = last;
@@ -35,7 +35,7 @@ Page({
       const dt = (t - lastT) / 1000;
       lastT = t;
       lighter.rotation.y += dt * 0.8;
-      if (lid) lid.rotation.x = Math.sin(t / 400) > 0 ? 0 : -Math.PI * 0.55; // 约 2 秒开合一次
+      lid.rotation.x = Math.sin(t / 400) > 0 ? 0 : -Math.PI * 0.55; // 约 2.5 秒一个开合周期（2π×400ms）
       renderer.render(scene, camera);
       frames++;
       if (t - last > 1000) {

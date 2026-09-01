@@ -4,8 +4,8 @@ import * as THREE from 'three-platformize';
 
 export function createBrassCourier(): THREE.Group {
   const g = new THREE.Group();
-  const brass = new THREE.MeshStandardMaterial({ color: 0xb98a3e, metalness: 0.9, roughness: 0.32 });
-  const brassDark = new THREE.MeshStandardMaterial({ color: 0x6e5426, metalness: 0.85, roughness: 0.5 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb98a3e, metalness: 0.65, roughness: 0.32 });
+  const brassDark = new THREE.MeshStandardMaterial({ color: 0x6e5426, metalness: 0.7, roughness: 0.5 });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.32), brass);
   body.name = 'body';
@@ -29,7 +29,7 @@ export function createBrassCourier(): THREE.Group {
     new THREE.MeshStandardMaterial({ color: 0xd8cfae, roughness: 1 })
   );
   wick.name = 'wick';
-  wick.position.y = 0.66;
+  wick.position.y = 0.80; // 高于防风罩顶(0.77)，灯芯尖端外露约 0.08，兼作火焰锚点
   g.add(wick);
 
   const wheel = new THREE.Mesh(
@@ -37,7 +37,7 @@ export function createBrassCourier(): THREE.Group {
     new THREE.MeshStandardMaterial({ color: 0x4a4a4f, metalness: 0.95, roughness: 0.4 })
   );
   wheel.rotation.z = Math.PI / 2;
-  wheel.position.set(0.28, 0.5, 0);
+  wheel.position.set(0.54, 0.5, 0); // 半嵌出 +X 侧面（body x∈[-0.5,0.5]），经典火石轮侧装
   wheel.name = 'wheel';
   g.add(wheel);
 

@@ -26,3 +26,8 @@
 
 - **参考图**：`design/assets/brass-courier-ref.png` 待补 —— AI 生图在 headless 执行环境外由 controller 统一 deferred；`design/assets/` 目录已建并附 README 说明。
 - **视觉验收**：模拟器（微信开发者工具）+ 真机目验无法在 headless 环境完成，deferred 给用户在微信开发者工具中打开项目页目验（旋转、开合、帧率显示）。
+
+## Post-review fixes
+
+评审后修正三处几何/材质问题：wheel 由 (0.28,0.5,0) 移至 (0.54,0.5,0)（原先完全嵌入 body 不可见，现半嵌出 +X 侧面的经典火石轮侧装）；wick 由 y=0.66 抬至 y=0.80（原先完全没入实心 chimney，现尖端高出罩顶约 0.08，兼作有效火焰锚点）；brass metalness 0.9→0.65、brassDark 0.85→0.7（r133 legacy 光照 + 无 envMap 下高金属度会导致背光面近黑）。
+
