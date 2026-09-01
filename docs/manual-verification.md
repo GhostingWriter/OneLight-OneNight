@@ -56,7 +56,8 @@
 
 ### 步骤 7：代码依赖分析（主包体积）
 - **操作**：菜单 工具 → 代码依赖分析（首次可能需编译产物，稍等）。
-- **预期**：主包 ≤ 2MB（three-platformize 打包后是大头，packOptions.ignore 生效后应可达标）。截图贴入 docs/perf-log.md。若超标，见第 4 节排查。
+- **预期**：主包 ≤ 2MB。截图贴入 docs/perf-log.md。若超标，见第 4 节排查。
+- **体积预检参考（2026-09-02 无头环境实测）**：业务代码+资源 ≈ 414KB（其中音效 244KB）；three-platformize 按 `main` 入口仅使用 `build/three.js`（1.14MB 未压缩），`build/three.module.js` 与 `build/three.min.js` 为不参与小程序解析的死重量（合计 ≈1.75MB），已加入 `app.json` `packOptions.ignore` 排除出上传包。据此上传前估算：414KB + 1169KB ≈ 1.55MB（未开压缩），配合 `project.config.json` 的 `"minified": true` 上传期压缩应稳定低于 2MB。
 
 ### 步骤 8：时间改刻结算（跨日克制奖励）
 - **操作**：真机（或模拟器所在系统）把系统时间改到**次日 04:01 之后**（04:00 起算新的一天，03:59 仍属前一天），杀进程重进小程序。
