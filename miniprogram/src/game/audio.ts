@@ -11,6 +11,7 @@ const FILES: Record<string, string> = {
 };
 
 export function preloadSfx() {
+  if (Object.keys(pool).length) return;   // 幂等：重复进入页面不重复创建
   for (const [k, src] of Object.entries(FILES)) {
     const a = wx.createInnerAudioContext();
     a.src = src; a.obeyMuteSwitch = false;

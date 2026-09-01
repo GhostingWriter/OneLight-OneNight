@@ -73,6 +73,10 @@ Page({
       onHint: (text) => this.setData({ hint: text }),
       onPhase: (p) => {
         sfx.phase(p);
+        if (lighterSpec.kind === 'kerosene') {
+          if (p === 'STRIKE') { stage.lighter.setLidOpen(true); sfx.lighterOpen(); }   // 开盖一声叮
+          if (p === 'ARCHIVE') stage.lighter.setLidOpen(false);
+        }
         if (p === 'SMOKE' && !this.consumed) this.consumeOnLight();   // 点燃（进入 SMOKE）才扣额度；SMOKE 每场仅进入一次
       },
       onFinish: (r) => this.archive(r),
