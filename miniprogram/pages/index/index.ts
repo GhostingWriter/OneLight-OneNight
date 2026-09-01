@@ -1,11 +1,14 @@
-// B2+B3: RitualFX 编队驱动 demo 页（打火机 wick 处侧流烟 + 火焰 + fps）
-// 吐烟/火星/灰屑由仪式页手势触发（C3 接入），本页不调用
+// B2+B3+B4: RitualFX 编队 + 程序化烟支 demo 页（烟头处侧流烟、打火机 wick 火焰 + fps）
+// 吐烟/火星由仪式页手势触发（C3 接入），本页不调用；灰屑由下方 ~8s 自动弹灰触发
 // 相机在页内覆写回 S3 原参数（fov 45 / z=5）；Engine 默认 fov 42 / z=6 是仪式页取景
 import * as THREE from 'three-platformize';
 import { createBrassCourier } from '../../src/render/assets/brassCourier';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
 import { RitualFX } from '../../src/render/particles';
 import { Engine, acquireWebglCanvas } from '../../src/render/engine';
+import { CigaretteMesh } from '../../src/render/cigaretteMesh';
+import { cigById } from '../../src/domain/catalog';
+import { initialCig, light, tick, flick } from '../../src/domain/cigarette';
 
 Page({
   data: { fps: 0, rev: THREE.REVISION || '?' },
@@ -35,11 +38,20 @@ Page({
     lighter.position.y = -0.2; // 取景微调：闭合总高约 2.05（body -0.75~0.75 + lid 0.75~1.3）
     engine.scene.add(lighter);
 
-    // 粒子编队（本页仅用侧流烟 + 火焰；发射速率与分布由 RitualFX 内部管理）
+    // 粒子编队（本页用侧流烟（烟头）+ 火焰（wick）+ 灰屑（自动弹灰）；速率与分布由 RitualFX 内部管理）
     const fx = new RitualFX();
     fx.addTo(engine.scene);
     fx.setSizeFactor(canvas.height * 0.5); // Engine setSize 后 canvas.height 即 drawing-buffer 高度（×0.5 对齐 three sizeAttenuation）
     this.fx = fx;
+
+    // B4：程序化烟支挂在打火机旁，驱动真实状态机（白桥 burnMinutes=6，太慢，下面 dt×20 演示加速）
+    const cigSpec = cigById('baiqiao');
+    const cigMesh = new CigaretteMesh(cigSpec);
+    cigMesh.group.position.set(-1.1, -0.2, 0);
+    cigMesh.group.rotation.z = Math.PI * 0.18; // 微倾，烟头朝上偏右
+    engine.scene.add(cigMesh.group);
+    let cig = light(initialCig);
+    let flickMs = 0; // 距上次弹灰的累计毫秒
 
     let frames = 0, last = Date.now();
     engine.start((dt, t) => {
@@ -47,8 +59,23 @@ Page({
       lid.rotation.x = Math.sin(t / 400) > 0 ? 0 : -Math.PI * 0.55; // 约 2.5 秒一个开合周期（2π×400ms）
       // 每帧以打火机 wick 世界坐标为发射原点（随旋转拖尾）
       wick.getWorldPosition(wickWorld);
-      fx.emitSideStream(wickWorld, dt); // wick 阴燃细烟（平均 ~9 粒/秒）
-      fx.emitFlame(wickWorld, dt);      // wick 火焰（内部 120 粒/秒累积）
+      fx.emitFlame(wickWorld, dt); // wick 火焰（内部 120 粒/秒累积）
+
+      // 烟支状态机推进 + 网格同步（dt×20 演示加速：6 分钟烧完 → 约 18 秒演示完）
+      cig = tick(cig, cigSpec, dt * 20);
+      cigMesh.update(cig, false, t);
+      // 侧流烟改从烟头燃锥发射（真实点燃源），粒子速率用真实 dt 不加速
+      fx.emitSideStream(cigMesh.emberTipWorld(), dt);
+
+      // ~8s 自动弹灰一次（有灰段才弹）：domain flick 重置 ashSegments，灰屑从燃锥洒落
+      flickMs += dt * 1000;
+      if (cig.ashSegments > 0 && flickMs > 8000) {
+        const r = flick(cig);
+        cig = r.state;
+        fx.emitAshFall(cigMesh.emberTipWorld(), r.dropped);
+        flickMs = 0;
+      }
+
       fx.update();
       frames++;
       if (t - last > 1000) {
