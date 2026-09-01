@@ -36,14 +36,14 @@
 
 ### 步骤 2：构建 npm
 - **操作**：菜单 工具 → 构建 npm。
-- **预期**：提示构建成功，生成 `miniprogram/miniprogram_npm`。注意：仓库里的 miniprogram_npm 是无头环境下手工拷贝并本地裁剪的（去掉了 examples/tools/extensions/src/Markdown/lockfile）；构建 npm 会**整包从 node_modules 重建** three-platformize，目录体积会变大，属正常——`app.json` 的 `packOptions.ignore` 已把 examples/tools 等排除在上传包之外。
+- **预期**：提示构建成功，生成 `miniprogram/miniprogram_npm`。注意：`miniprogram_npm` **不入库**（已在 .gitignore 中排除），仅在无头开发机的本地工作副本中存在过且经过手工裁剪（去掉了 examples/tools/extensions/src/Markdown/lockfile）；任何人克隆仓库后都需在开发者工具执行 构建 npm。构建 npm 会**整包从 node_modules 重建** three-platformize，目录体积会比裁剪版变大，属正常——`app.json` 的 `packOptions.ignore` 已把 examples/tools 等排除在上传包之外。
 
 ### 步骤 3：模拟器走查（验收清单 A 节）
 - **操作**：按 [docs/acceptance-p0.md](./acceptance-p0.md) 的 A 节逐项过：首启年龄门槛 → 今日页（配额 1 / 烟票 0 / 连忍 0）→ 仪式链全流程（搓轮→火苗→按住点燃→吸气→弹灰→吐烟→下滑掐灭）→ 回首页配额归零 → 烟灰缸 +1 → 当日重进被拒 → 仓库页按钮态 → 音效开关持久化 → 分享标题。
 - **预期**：A 节每项可打勾。仪式链是核心：快速上滑约九成一次着（一次性打火机成功率 0.9），3 秒不点烟火苗自熄。
 
 ### 步骤 4：Storage 面板改票（解锁付费内容验证）
-- **操作**：开发者工具调试器 → Storage 面板 → 找到键 `jiegehuo_save` → 把 `quota.tickets` 改为 7 并保存 → 重新进入仓库页。
+- **操作**：开发者工具调试器 → Storage 面板 → 找到键 `jiegehuo_save` → 把 `quota.tickets` 改为 10 并保存 → 重新进入仓库页。
 - **预期**：3 票可买「夜航」→ 选中后仪式页侧流/吐烟烟色变蓝灰更浓；再买 7 票「黄铜信使」→ 选中后仪式页打火机资产替换、开盖时有提示音（煤油机），仓库页出现「加油」按钮。
 
 ### 步骤 5：真机预览
@@ -82,6 +82,9 @@
 6. **手势阈值为绝对像素**：未按屏幕尺寸/DPR 缩放，小屏设备上阈值相对偏大。
 7. **吐烟方向为屏幕平面**：烟流方向只有 X/Y 分量，无 Z（纵深）分量。
 8. **音频为程序化合成占位**：全部 8 个音效由 ffmpeg 程序化合成（见 [docs/asset-licenses.md](./asset-licenses.md)），后续可换采样音源提升质感。
+9. **SCENES.sound 字段为死数据**：场景表中的 `sound`（'car-rain.mp3'）未被播放链路读取，音频池以其自身 FILES 表键名为准（'car-rain' 对应 PICK 阶段雨声循环）。
+10. **B6 截图留档不可行**：`docs/screenshots/b6-stage.png` 截图留档在 headless 环境无法生成，由验收 A 节模拟器走查替代。
+11. **tsconfig 增加 skipLibCheck**：three 声明文件依赖 DOM 全局类型，而 wx 运行时无 DOM，跳过库声明检查属必要适配。
 
 ### 附：实现相对计划的偏差记录（已落地的修正）
 
@@ -103,5 +106,5 @@
 |---|---|
 | 模拟器/真机**黑屏** | 检查基础库版本：project.config.json 的 `libVersion` 为 3.0.0，可尝试降到 2.33.0 复测（详情面板 → 本地设置/调试基础库）。 |
 | **构建 npm 报错** | 删除整个 `miniprogram/miniprogram_npm` 目录后重试 工具 → 构建 npm（该目录是可再生产物，重建无风险）。 |
-| **帧率不达标** | 把 `miniprogram/src/render/particles.ts` 中各粒子系统的 `max` 上限减半复测（灰屑 300→150、侧流烟 500→250、火苗 220→110、火星 90→45、吐烟 150→75，类比 S3 阶段 600→300 的降级路径），并把前后帧率记入 docs/perf-log.md。 |
+| **帧率不达标** | 把 `miniprogram/src/render/particles.ts` 中各粒子系统的 `max` 上限减半复测（侧流烟 300→150、吐烟 500→250、火苗 220→110、火星 90→45、灰屑 150→75，类比 S3 阶段 600→300 的降级路径），并把前后帧率记入 docs/perf-log.md。 |
 | **主包体积超标** | 确认 构建 npm 后 app.json `packOptions.ignore` 仍生效（依赖分析里不应出现 examples/tools 目录）；仍超则进一步裁剪未用模块。 |
