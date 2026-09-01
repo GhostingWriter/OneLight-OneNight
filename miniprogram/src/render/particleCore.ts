@@ -111,6 +111,11 @@ export class ParticleSystem {
 
   update() { this.mat.uniforms.uTime.value = (Date.now() - this.t0) / 1000; }
   setWind(x: number, y: number) { (this.mat.uniforms.uWind.value as THREE.Vector2).set(x, y); }
+  /** 运行时改写寿命颜色 ramp 两端（如吐烟按烟支 smokeTint 着色） */
+  setColors(a: number, b: number) {
+    (this.mat.uniforms.uColorA.value as THREE.Color).set(a);
+    (this.mat.uniforms.uColorB.value as THREE.Color).set(b);
+  }
   /** 点尺寸透视因子：预期传 drawingBufferHeight * 0.5（对齐 three PointsMaterial sizeAttenuation 约定） */
   setSizeFactor(px: number) { this.mat.uniforms.uSizeFactor.value = px; }
   // 注意：共享柔光贴图不在此释放（多系统共用），页面彻底卸载时调 disposeSharedSpriteTexture()

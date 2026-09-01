@@ -1,20 +1,16 @@
-// B1: Engine 驱动的 demo 页（行为与 S3 一致：旋转打火机 + 烟/火粒子 + fps）
+// B2+B3: RitualFX 编队驱动 demo 页（打火机 wick 处侧流烟 + 火焰 + fps）
+// 吐烟/火星/灰屑由仪式页手势触发（C3 接入），本页不调用
 // 相机在页内覆写回 S3 原参数（fov 45 / z=5）；Engine 默认 fov 42 / z=6 是仪式页取景
 import * as THREE from 'three-platformize';
 import { createBrassCourier } from '../../src/render/assets/brassCourier';
-import { ParticleSystem, disposeSharedSpriteTexture } from '../../src/render/particleCore';
+import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
+import { RitualFX } from '../../src/render/particles';
 import { Engine, acquireWebglCanvas } from '../../src/render/engine';
-
-// 发射速率（个/秒）：烟 60/s；火 42/s（≈ 原每帧 60fps 下 70% 概率发射）
-const SMOKE_RATE = 60, FLAME_RATE = 42;
-// 复用的发射速度向量（模块级，避免每帧 new）
-const spawnVel = new THREE.Vector3();
 
 Page({
   data: { fps: 0, rev: THREE.REVISION || '?' },
   engine: null as Engine | null,
-  smoke: null as ParticleSystem | null,
-  flame: null as ParticleSystem | null,
+  fx: null as RitualFX | null,
 
   async onReady() {
     const canvas = await acquireWebglCanvas(this, '#gl');
@@ -35,43 +31,25 @@ Page({
     const lighter = createBrassCourier();
     const lid = lighter.getObjectByName('lid')!;
     const wick = lighter.getObjectByName('wick')!;
-    const origin = new THREE.Vector3();
+    const wickWorld = new THREE.Vector3();
     lighter.position.y = -0.2; // 取景微调：闭合总高约 2.05（body -0.75~0.75 + lid 0.75~1.3）
     engine.scene.add(lighter);
 
-    // 粒子：烟（NormalBlending，升腾扩散）+ 火（AdditiveBlending，短命收缩）
-    const smoke = new ParticleSystem({ max: 600, blending: THREE.NormalBlending,
-      colorA: 0xcfd2d8, colorB: 0x6a6e78, opacity: 0.35,
-      scaleStart: 6, scaleEnd: 42, turbulence: 0.5, gravity: -0.35 });
-    const flame = new ParticleSystem({ max: 200, blending: THREE.AdditiveBlending,
-      colorA: 0xfff3c0, colorB: 0xff5a1f, opacity: 0.9,
-      scaleStart: 10, scaleEnd: 3, turbulence: 0.06, gravity: 0.25 });
-    this.smoke = smoke; this.flame = flame;
-    engine.scene.add(smoke.points); engine.scene.add(flame.points);
-    flame.points.renderOrder = 1; // 加色火焰显式后绘于正常混合的烟之上
-    const sizeFactor = canvas.height * 0.5; // Engine setSize 后 canvas.height 即 drawing-buffer 高度（×0.5 对齐 three sizeAttenuation）
-    smoke.setSizeFactor(sizeFactor); flame.setSizeFactor(sizeFactor);
+    // 粒子编队（本页仅用侧流烟 + 火焰；发射速率与分布由 RitualFX 内部管理）
+    const fx = new RitualFX();
+    fx.addTo(engine.scene);
+    fx.setSizeFactor(canvas.height * 0.5); // Engine setSize 后 canvas.height 即 drawing-buffer 高度（×0.5 对齐 three sizeAttenuation）
+    this.fx = fx;
 
     let frames = 0, last = Date.now();
-    let smokeAcc = 0, flameAcc = 0; // 速率×dt 发射累加器
     engine.start((dt, t) => {
       lighter.rotation.y += dt * 0.8;
       lid.rotation.x = Math.sin(t / 400) > 0 ? 0 : -Math.PI * 0.55; // 约 2.5 秒一个开合周期（2π×400ms）
       // 每帧以打火机 wick 世界坐标为发射原点（随旋转拖尾）
-      wick.getWorldPosition(origin);
-      smokeAcc += dt * SMOKE_RATE;
-      while (smokeAcc >= 1) {
-        spawnVel.set((Math.random()-0.5)*0.1, 0.6+Math.random()*0.3, 0);
-        smoke.spawn(origin, spawnVel, 4+Math.random()*2, 0.8+Math.random()*0.5);
-        smokeAcc -= 1;
-      }
-      flameAcc += dt * FLAME_RATE;
-      while (flameAcc >= 1) {
-        spawnVel.set(0, 0.8+Math.random()*0.4, 0);
-        flame.spawn(origin, spawnVel, 0.25+Math.random()*0.2, 0.5+Math.random()*0.3);
-        flameAcc -= 1;
-      }
-      smoke.update(); flame.update();
+      wick.getWorldPosition(wickWorld);
+      fx.emitSideStream(wickWorld, dt); // wick 阴燃细烟（平均 ~9 粒/秒）
+      fx.emitFlame(wickWorld, dt);      // wick 火焰（内部 120 粒/秒累积）
+      fx.update();
       frames++;
       if (t - last > 1000) {
         this.setData({ fps: frames });
@@ -82,9 +60,8 @@ Page({
 
   onUnload() {
     this.engine?.stop(); // 先停帧：确保不再有渲染回调触碰资源，再逐一释放
-    this.smoke?.dispose();
-    this.flame?.dispose();
-    this.smoke = null; this.flame = null;
+    this.fx?.dispose();
+    this.fx = null;
     disposeSharedSpriteTexture();
     this.engine?.dispose();
     this.engine = null;

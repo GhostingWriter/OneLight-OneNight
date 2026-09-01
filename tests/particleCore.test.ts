@@ -77,4 +77,17 @@ describe('ParticleSystem', () => {
     ps.setSizeFactor(888.5);
     expect((ps as any).mat.uniforms.uSizeFactor.value).toBe(888.5);
   });
+
+  it('(g) setColors 更新 uColorA/uColorB uniform', () => {
+    const ps = new ParticleSystem(cfg(4));
+    ps.setColors(0x112233, 0x445566);
+    const a = (ps as any).mat.uniforms.uColorA.value;
+    const b = (ps as any).mat.uniforms.uColorB.value;
+    expect(a.r).toBeCloseTo(0x11 / 255); // 本版 Color.setHex 为原生 /255，无色彩管理转换
+    expect(a.g).toBeCloseTo(0x22 / 255);
+    expect(a.b).toBeCloseTo(0x33 / 255);
+    expect(b.r).toBeCloseTo(0x44 / 255);
+    expect(b.g).toBeCloseTo(0x55 / 255);
+    expect(b.b).toBeCloseTo(0x66 / 255);
+  });
 });
