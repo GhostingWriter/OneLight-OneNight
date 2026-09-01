@@ -61,9 +61,10 @@ export class CigaretteMesh {
       : state.phase === 'burning' || state.phase === 'inhaling' ? 0.35 + 0.25 * Math.sin(tMs / 320) : 0;
     this.emberMat.emissiveIntensity = breathe;
 
-    // 烟灰环从燃锥向下堆叠外露
+    // 烟灰环从燃锥向下堆叠外露；灰环不得沉入滤嘴——环底一旦越过滤嘴顶（y < filterLen）即隐藏
     this.ashRings.forEach((ring, i) => {
-      ring.visible = i < state.ashSegments && remainRatio > 0.03;
+      const bottomY = filterLen + curLen - 0.055 - i * 0.105 - 0.055; // 环底（环高 0.11 的一半）
+      ring.visible = i < state.ashSegments && remainRatio > 0.03 && bottomY > filterLen;
       ring.position.y = filterLen + curLen - 0.055 - i * 0.105;
     });
   }

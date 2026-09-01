@@ -50,7 +50,7 @@ Page({
     const cigSpec = cigById('baiqiao');
     const cigMesh = new CigaretteMesh(cigSpec);
     cigMesh.group.position.set(-1.1, -0.2, 0);
-    cigMesh.group.rotation.z = Math.PI * 0.18; // 微倾，烟头朝上偏右
+    cigMesh.group.rotation.z = Math.PI * 0.18; // 微倾，烟头朝上偏左（rotation.z 为正把 +Y 压向 −X）
     engine.scene.add(cigMesh.group);
     let cig = light(initialCig);
     let flickMs = 0; // 距上次弹灰的累计毫秒
@@ -72,8 +72,8 @@ Page({
       // 烟支状态机推进 + 网格同步（dt×20 演示加速：6 分钟烧完 → 约 18 秒演示完）
       cig = tick(cig, cigSpec, dt * 20);
       cigMesh.update(cig, false, t);
-      // 侧流烟改从烟头燃锥发射（真实点燃源），粒子速率用真实 dt 不加速
-      fx.emitSideStream(cigMesh.emberTipWorld(), dt);
+      // 侧流烟改从烟头燃锥发射（真实点燃源），粒子速率用真实 dt 不加速；燃尽/掐灭后停发
+      if (cig.phase === 'burning' || cig.phase === 'inhaling') fx.emitSideStream(cigMesh.emberTipWorld(), dt);
 
       // ~8s 自动弹灰一次（有灰段才弹）：domain flick 重置 ashSegments，灰屑从燃锥洒落
       flickMs += dt * 1000;
