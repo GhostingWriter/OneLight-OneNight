@@ -39,6 +39,15 @@ export function createBrassCourier(): THREE.Group {
   wheel.rotation.z = Math.PI / 2;
   wheel.position.set(0.54, 0.5, 0); // 半嵌出 +X 侧面（body x∈[-0.5,0.5]），经典火石轮侧装
   wheel.name = 'wheel';
+
+  // 击打缺口：轮缘在轮体本地 XZ 面（本地 Y 为轴）→ 置于本地 +X（Rz(π/2) 后即父系顶缘），随 rotation.x 绕轮轴公转可见
+  const notch = new THREE.Mesh(
+    new THREE.BoxGeometry(0.02, 0.095, 0.015),
+    new THREE.MeshStandardMaterial({ color: 0x3a3d44, metalness: 0.9, roughness: 0.5 })
+  );
+  notch.position.x = 0.0975; // 半径 0.09 + 0.0075：径向跨 0.0875~0.1075 骑在轮缘上；Y 向 0.095 略长于轮厚 0.08 两面外露
+  notch.name = 'notch';
+  wheel.add(notch);
   g.add(wheel);
 
   return g;
