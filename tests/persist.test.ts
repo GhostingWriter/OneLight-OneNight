@@ -34,3 +34,13 @@ test('未来版本存档触发迁移钩子而非崩溃', async () => {
   const d = await store.load();
   expect(d.version).toBe(1); // 回退默认档并待写回
 });
+
+test('并发 mutate 串行化，两个变更都生效', async () => {
+  const store = new GameStore(memAdapter());
+  const p1 = store.mutate((d) => ({ ...d, ageConfirmed: true }));
+  const p2 = store.mutate((d) => ({ ...d, settings: { ...d.settings, soundOn: false } }));
+  await Promise.all([p1, p2]);
+  const d = await store.load();
+  expect(d.ageConfirmed).toBe(true);
+  expect(d.settings.soundOn).toBe(false);
+});

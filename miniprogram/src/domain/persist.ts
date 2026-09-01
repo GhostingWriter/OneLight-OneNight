@@ -36,6 +36,7 @@ export function defaultSave(now = Date.now()): SaveData {
 
 export class GameStore {
   private cache: SaveData | null = null;
+  private chain: Promise<unknown> = Promise.resolve();
   constructor(private adapter: StorageAdapter) {}
 
   async load(): Promise<SaveData> {
@@ -52,9 +53,14 @@ export class GameStore {
     await this.adapter.set(KEY, d);
   }
 
-  async mutate(fn: (d: SaveData) => SaveData): Promise<SaveData> {
-    const d = fn(await this.load());
-    await this.save(d);
-    return d;
+  /** 串行化所有变更：防止同一 tick 内并发 mutate 丢更新 */
+  mutate(fn: (d: SaveData) => SaveData): Promise<SaveData> {
+    const next = this.chain.then(async () => {
+      const d = fn(await this.load());
+      await this.save(d);
+      return d;
+    });
+    this.chain = next.catch(() => undefined);
+    return next;
   }
 }
