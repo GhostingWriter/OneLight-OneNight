@@ -18,19 +18,24 @@ export class Engine {
   private running = false;
 
   constructor(canvas: any, logicalWidth?: number, logicalHeight?: number) {
-    const info = wx.getSystemInfoSync();
-    const dpr = Math.min(info.pixelRatio, 2);
-    const w = logicalWidth || info.windowWidth;
-    const h = logicalHeight || info.windowHeight;
+    // wx 无 window 全局；three-platformize 的动画助手/RAF 取自 THREE.$window（官方做法是
+    // THREE.PLATFORM.set(new WechatPlatform(canvas))，此处仅注入我们实际用到的 RAF 面）
+    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    const dpr = Math.min(win.pixelRatio, 2);
+    const w = logicalWidth || win.windowWidth;
+    const h = logicalHeight || win.windowHeight;
     this.canvas = canvas;
     // wx webgl canvas 无 DOM 事件 API，WebGLRenderer 构造时要注册 webglcontextlost/restored
-    // 官方做法是 THREE.PLATFORM.set(new WechatPlatform(canvas))；本项目不用其 loader 体系，
-    // 仅需 no-op 事件垫片（等价于 WechatPlatform 对 canvas 的 EventTarget 原型注入）
     if (typeof canvas.addEventListener !== 'function') {
       const noop = () => {};
       canvas.addEventListener = noop;
       canvas.removeEventListener = noop;
     }
+    (THREE as any).$window = {
+      requestAnimationFrame: canvas.requestAnimationFrame.bind(canvas),
+      cancelAnimationFrame: canvas.cancelAnimationFrame.bind(canvas),
+      AudioContext: function () {},  // AudioLoader 路径未使用，占位防炸
+    };
     this.renderer = new THREE.WebGLRenderer({
       canvas, context: canvas.getContext('webgl', { alpha: true, antialias: true }),
     });
@@ -57,5 +62,9 @@ export class Engine {
   }
 
   stop() { this.running = false; }
-  dispose() { this.stop(); this.renderer.dispose(); }
+  dispose() {
+    this.stop();
+    this.renderer.dispose();   // 内部 stop() 会用 $window.cancelAnimationFrame
+    (THREE as any).$window = null;
+  }
 }

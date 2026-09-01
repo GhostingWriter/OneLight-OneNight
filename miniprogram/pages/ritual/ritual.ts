@@ -109,7 +109,8 @@ Page({
   onTouchStart(e: any) {
     this.holding = false;   // 上一手势的按住态不得泄漏到新手势（吞手势修复）
     const t0 = e.touches[0];
-    this.samples = [{ x: t0.x, y: t0.y, t: Date.now() }];
+    this.samples = [{ x: t0.x ?? t0.clientX, y: t0.y ?? t0.clientY, t: Date.now() }];
+    // 兼容：真机 canvas 触摸事件给 x/y；automator 合成事件给 clientX/clientY
     clearTimeout(this.holdTimer);
     this.holdTimer = setTimeout(() => {          // 按住 200ms 不动 → 吸气开始
       const last = this.samples[this.samples.length - 1];
@@ -122,7 +123,7 @@ Page({
   },
   onTouchMove(e: any) {
     const t = e.touches[0];
-    this.samples.push({ x: t.x, y: t.y, t: Date.now() });
+    this.samples.push({ x: t.x ?? t.clientX, y: t.y ?? t.clientY, t: Date.now() });
   },
   onTouchEnd(e: any) {
     clearTimeout(this.holdTimer);
