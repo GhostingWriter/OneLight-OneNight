@@ -51,4 +51,13 @@ Page({
     setSoundOn(d.settings.soundOn);
     this.setData({ soundOn: d.settings.soundOn });
   },
+
+  onShareAppMessage() {
+    return {
+      title: '借个火？就一根。',
+      path: '/pages/index/index',
+      // P0 用 900×500 纯色金句卡（图片可后补：design/assets/share-card.png）
+      imageUrl: '',
+    };
+  },
 });

@@ -8,5 +8,16 @@
     "backgroundTextStyle": "dark"
   },
   "lazyCodeLoading": "requiredComponents",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "requiredPrivateInfos": [],
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/examples" },
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/tools" },
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/extensions" },
+      { "type": "folder", "value": "miniprogram_npm/three-platformize/src" },
+      { "type": "glob", "value": "miniprogram_npm/three-platformize/**/*.md" },
+      { "type": "file", "value": "miniprogram_npm/three-platformize/pnpm-lock.yaml" }
+    ]
+  }
 }
