@@ -1,7 +1,8 @@
-// Spike S3: 通用 GPU 粒子系统验证（打火机灯芯处持续冒烟 + 火焰 + 帧率）
+// B1: Engine 驱动的 demo 页（行为与 S3 一致：旋转打火机 + 烟/火粒子 + fps）
 import * as THREE from 'three-platformize';
 import { createBrassCourier } from '../../src/render/assets/brassCourier';
-import { ParticleSystem } from '../../src/render/particleCore';
+import { ParticleSystem, disposeSharedSpriteTexture } from '../../src/render/particleCore';
+import { Engine } from '../../src/render/engine';
 
 // 发射速率（个/秒）：烟 60/s；火 42/s（≈ 原每帧 60fps 下 70% 概率发射）
 const SMOKE_RATE = 60, FLAME_RATE = 42;
@@ -10,51 +11,45 @@ const spawnVel = new THREE.Vector3();
 
 Page({
   data: { fps: 0, rev: THREE.REVISION || '?' },
+  engine: null as Engine | null,
+  smoke: null as ParticleSystem | null,
+  flame: null as ParticleSystem | null,
+
   async onReady() {
     const canvas = await this.getCanvas('#gl');
+    // canvas 元素为 100vw × 80vh：显式传逻辑尺寸（Engine 内部恰好 ×dpr 一次，勿手动改 canvas.width）
     const info = wx.getSystemInfoSync();
-    const dpr = Math.min(info.pixelRatio, 2);
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      context: canvas.getContext('webgl', { alpha: true, antialias: true }),
-    });
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(info.windowWidth, info.windowHeight * 0.8, false);
-    const sizeFactor = canvas.height * 0.5; // setSize 后 canvas.height 即 drawing-buffer 高度（×0.5 对齐 three sizeAttenuation）
+    const engine = new Engine(canvas, info.windowWidth, info.windowHeight * 0.8);
+    this.engine = engine;
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, info.windowWidth / (info.windowHeight * 0.8), 0.1, 100);
-    camera.position.set(0, 0, 5);
-
-    scene.add(new THREE.HemisphereLight(0x8a7a5c, 0x11100e, 1.2));
+    engine.scene.add(new THREE.HemisphereLight(0x8a7a5c, 0x11100e, 1.2));
     const key = new THREE.PointLight(0xffb066, 30, 20);
     key.position.set(2, 3, 4);
-    scene.add(key);
+    engine.scene.add(key);
 
     const lighter = createBrassCourier();
     const lid = lighter.getObjectByName('lid')!;
     const wick = lighter.getObjectByName('wick')!;
     const origin = new THREE.Vector3();
     lighter.position.y = -0.2; // 取景微调：闭合总高约 2.05（body -0.75~0.75 + lid 0.75~1.3）
-    scene.add(lighter);
+    engine.scene.add(lighter);
 
-    // S3 粒子 demo：烟（NormalBlending，升腾扩散）+ 火（AdditiveBlending，短命收缩）
+    // 粒子：烟（NormalBlending，升腾扩散）+ 火（AdditiveBlending，短命收缩）
     const smoke = new ParticleSystem({ max: 600, blending: THREE.NormalBlending,
       colorA: 0xcfd2d8, colorB: 0x6a6e78, opacity: 0.35,
       scaleStart: 6, scaleEnd: 42, turbulence: 0.5, gravity: -0.35 });
     const flame = new ParticleSystem({ max: 200, blending: THREE.AdditiveBlending,
       colorA: 0xfff3c0, colorB: 0xff5a1f, opacity: 0.9,
       scaleStart: 10, scaleEnd: 3, turbulence: 0.06, gravity: 0.25 });
-    scene.add(smoke.points); scene.add(flame.points);
+    this.smoke = smoke; this.flame = flame;
+    engine.scene.add(smoke.points); engine.scene.add(flame.points);
     flame.points.renderOrder = 1; // 加色火焰显式后绘于正常混合的烟之上
+    const sizeFactor = canvas.height * 0.5; // Engine setSize 后 canvas.height 即 drawing-buffer 高度（×0.5 对齐 three sizeAttenuation）
     smoke.setSizeFactor(sizeFactor); flame.setSizeFactor(sizeFactor);
 
-    let frames = 0, last = Date.now(), lastT = last;
+    let frames = 0, last = Date.now();
     let smokeAcc = 0, flameAcc = 0; // 速率×dt 发射累加器
-    const loop = () => {
-      const t = Date.now();
-      const dt = Math.min(0.05, (t - lastT) / 1000); // 钳制 dt：挂起恢复后避免爆量发射/旋转跳变
-      lastT = t;
+    engine.start((dt, t) => {
       lighter.rotation.y += dt * 0.8;
       lid.rotation.x = Math.sin(t / 400) > 0 ? 0 : -Math.PI * 0.55; // 约 2.5 秒一个开合周期（2π×400ms）
       // 每帧以打火机 wick 世界坐标为发射原点（随旋转拖尾）
@@ -72,16 +67,23 @@ Page({
         flameAcc -= 1;
       }
       smoke.update(); flame.update();
-      renderer.render(scene, camera);
       frames++;
       if (t - last > 1000) {
         this.setData({ fps: frames });
         frames = 0; last = t;
       }
-      canvas.requestAnimationFrame(loop);
-    };
-    canvas.requestAnimationFrame(loop);
+    });
   },
+
+  onUnload() {
+    this.smoke?.dispose();
+    this.flame?.dispose();
+    this.smoke = null; this.flame = null;
+    disposeSharedSpriteTexture();
+    this.engine?.dispose();
+    this.engine = null;
+  },
+
   getCanvas(id: string): Promise<any> {
     return new Promise((resolve, reject) =>
       wx.createSelectorQuery().in(this as any)
