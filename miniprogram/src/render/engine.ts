@@ -23,6 +23,14 @@ export class Engine {
     const w = logicalWidth || info.windowWidth;
     const h = logicalHeight || info.windowHeight;
     this.canvas = canvas;
+    // wx webgl canvas 无 DOM 事件 API，WebGLRenderer 构造时要注册 webglcontextlost/restored
+    // 官方做法是 THREE.PLATFORM.set(new WechatPlatform(canvas))；本项目不用其 loader 体系，
+    // 仅需 no-op 事件垫片（等价于 WechatPlatform 对 canvas 的 EventTarget 原型注入）
+    if (typeof canvas.addEventListener !== 'function') {
+      const noop = () => {};
+      canvas.addEventListener = noop;
+      canvas.removeEventListener = noop;
+    }
     this.renderer = new THREE.WebGLRenderer({
       canvas, context: canvas.getContext('webgl', { alpha: true, antialias: true }),
     });
