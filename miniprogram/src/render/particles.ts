@@ -4,6 +4,9 @@ import * as THREE from 'three-platformize';
 import { ParticleSystem } from './particleCore';
 import { CigSpec } from '../domain/types';
 
+// 吐烟渐变冷端：构造基线与 setColors 重着色共用同一常量（首次吐烟不再悄悄改调色）
+const EXHALE_COLOR_B = 0x7a7e88;
+
 export class RitualFX {
   sideStream: ParticleSystem;   // 静置阴燃的细烟
   exhale: ParticleSystem;       // 吐烟大团
@@ -19,7 +22,7 @@ export class RitualFX {
     });
     this.exhale = new ParticleSystem({
       max: 500, blending: THREE.NormalBlending,
-      colorA: 0xd8dae0, colorB: 0x7a7e88, opacity: 0.4,
+      colorA: 0xd8dae0, colorB: EXHALE_COLOR_B, opacity: 0.4,
       scaleStart: 8, scaleEnd: 52, turbulence: 0.7, gravity: -0.25,
     });
     this.flame = new ParticleSystem({
@@ -75,7 +78,8 @@ export class RitualFX {
         2.8 + Math.random() * 2.2, 0.8 + Math.random() * 0.6);
     }
     const [r, g, b] = spec.smokeTint;
-    this.exhale.setColors(new THREE.Color(r, g, b).getHex(), 0x6a6e78);
+    // 重着色立即作用于所有在飞粒子（单烟仪式内无感）；RitualFX 为每页实例，跨仪式不复用
+    this.exhale.setColors(new THREE.Color(r, g, b).getHex(), EXHALE_COLOR_B);
   }
 
   /** 火焰：打火机燃烧期间每帧调用（内部按 120 粒/秒累积发射） */
