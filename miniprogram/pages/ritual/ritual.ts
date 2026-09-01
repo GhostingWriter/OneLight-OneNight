@@ -8,6 +8,7 @@ import { sfx, preloadSfx } from '../../src/game/audio';
 import { ensureSettled, store } from '../../src/game/context';
 import { consumeQuotaForRitual } from '../../src/game/ritualEconomy';
 import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
+import { newLighter } from '../../src/domain/lighter';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
 
 Page({
@@ -28,7 +29,7 @@ Page({
   async onLoad(query: any) {
     const save = await ensureSettled();
     const cigId = (query.cigId as string) || save.inventory.activeCigId;
-    // 入场只校验资格；真正扣配额/库存发生在点燃瞬间（LIGHT），未点燃退出不扣
+    // 入场只校验资格；真正扣配额/库存发生在点燃瞬间（SMOKE，烟支着火），未点燃退出不扣
     const allowed = cigId === 'baiqiao'
       ? !save.quota.dayUsed
       : (save.inventory.cigCounts[cigId] || 0) > 0;
@@ -50,6 +51,8 @@ Page({
     const cigSpec = cigById(this.pendingCigId);
     this.cigSpec = cigSpec;
     const lighterSpec = lighterById(save.inventory.activeLighterId);
+    // 打火机磨损从存档带入（找不到对应个体则按规格新建兜底）
+    const initialLighter = save.inventory.lighters.find((l) => l.specId === save.inventory.activeLighterId) || newLighter(lighterSpec);
 
     let canvas: any;
     try {
@@ -66,11 +69,11 @@ Page({
     this.engine = engine; this.stage = stage;
 
     const director = new Director({
-      cigSpec, lighterSpec,
+      cigSpec, lighterSpec, initialLighter,
       onHint: (text) => this.setData({ hint: text }),
       onPhase: (p) => {
         sfx.phase(p);
-        if (p === 'LIGHT' && !this.consumed) this.consumeOnLight();   // 点燃才扣额度
+        if (p === 'SMOKE' && !this.consumed) this.consumeOnLight();   // 点燃（进入 SMOKE）才扣额度；SMOKE 每场仅进入一次
       },
       onFinish: (r) => this.archive(r),
     });
@@ -85,7 +88,7 @@ Page({
       if (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') {
         stage.fx.emitSideStream(emberTip, dt);
       }
-      const glow = director.cig.phase === 'unlit' ? 0 : director.inhaling ? 1.4 : 0.5;
+      const glow = (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') ? (director.inhaling ? 1.4 : 0.5) : 0;
       stage.update(dt, t, glow);
     });
   },
@@ -100,6 +103,7 @@ Page({
   },
 
   onTouchStart(e: any) {
+    this.holding = false;   // 上一手势的按住态不得泄漏到新手势（吞手势修复）
     const t0 = e.touches[0];
     this.samples = [{ x: t0.x, y: t0.y, t: Date.now() }];
     clearTimeout(this.holdTimer);
@@ -128,9 +132,8 @@ Page({
     }
     const g = classify(this.samples);
     if (g.kind === 'strike') {
-      st.lighter.onStrike();
-      sfx.wheel();
       const before = d.phase;
+      if (before === 'PICK' || before === 'STRIKE') { st.lighter.onStrike(); sfx.wheel(); } // 只在搓轮语境给击打反馈
       d.onGesture(g);
       if (before === 'STRIKE' && d.phase === 'STRIKE') st.fx.emitSparks(st.lighter.wheelWorld()); // 打不着也有火星
     }
@@ -140,15 +143,31 @@ Page({
       else d.onGesture(g);
     }
     if (g.kind === 'exhale') {
-      const dir = RitualStage.swipeToDir(g.dx, g.dy);
-      if (this.cigSpec) st.fx.emitExhale(new THREE.Vector3(0, -0.6, 2.5), dir, this.cigSpec, 1);
-      sfx.exhale();
-      d.onGesture(g);
+      const lit = d.cig.phase === 'burning' || d.cig.phase === 'inhaling';
+      if (lit && this.cigSpec) {
+        const dir = RitualStage.swipeToDir(g.dx, g.dy);
+        st.fx.emitExhale(new THREE.Vector3(0, -0.6, 2.5), dir, this.cigSpec, 1);
+        sfx.exhale();
+      }
+      d.onGesture(g);   // 无论是否点着都交给导演（dy>120 → STUB 路径依赖于此）
     }
   },
 
+  /** 打火机磨损回写（仪式结束与退出时都写，幂等替换） */
+  async persistLighterWear() {
+    const d = this.director;
+    if (!d) return;
+    const wear = d.lighter;
+    await store.mutate((x) => ({
+      ...x,
+      inventory: { ...x.inventory, lighters: x.inventory.lighters.map((l) => (l.specId === wear.specId ? wear : l)) },
+    }));
+  },
+
   async archive(r: { cig: any; seconds: number }) {
+    if (!this.consumed) return;   // 未点燃的会话不落灰缸（防御：SMOKE 扣费失败/未完成时不归档）
     sfx.stub();
+    await this.persistLighterWear();   // 先回写磨损，再记灰缸（mutate 队列串行化）
     const save = await ensureSettled();
     await store.mutate((d) => ({
       ...d,
@@ -165,6 +184,7 @@ Page({
   onUnload() {
     this.destroyed = true;
     clearTimeout(this.holdTimer);
+    this.persistLighterWear();   // 中途退出也保留击打/油耗磨损（fire-and-forget）
     this.engine?.stop();
     this.stage?.dispose();
     disposeSharedSpriteTexture();

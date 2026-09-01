@@ -1,7 +1,7 @@
 // 仪式链导演：PICK → STRIKE → LIGHT → SMOKE → STUB → ARCHIVE
 // 输入 = 手势事件 + 每帧 tick；输出 = 舞台指令 + UI 提示文案
 import { CigState, initialCig, light, inhaleStart, inhaleEnd, tick, flick, stubOut } from '../domain/cigarette';
-import { LighterState, newLighter, strike as strikeLighter } from '../domain/lighter';
+import { LighterState, strike as strikeLighter } from '../domain/lighter';
 import { CigSpec, LighterSpec } from '../domain/types';
 
 export type StagePhase = 'PICK' | 'STRIKE' | 'LIGHT' | 'SMOKE' | 'STUB' | 'ARCHIVE';
@@ -9,6 +9,8 @@ export type StagePhase = 'PICK' | 'STRIKE' | 'LIGHT' | 'SMOKE' | 'STUB' | 'ARCHI
 export interface DirectorDeps {
   cigSpec: CigSpec;
   lighterSpec: LighterSpec;
+  initialLighter: LighterState;   // 存档中的打火机磨损状态（耐久跨仪式持续）
+  rand?: () => number;            // 可注入随机源（测试确定性）
   onHint: (text: string) => void;
   onPhase: (p: StagePhase) => void;
   onFinish: (result: { cig: CigState; seconds: number }) => void;
@@ -24,7 +26,7 @@ export class Director {
   private lighterLitSince = 0;
 
   constructor(private deps: DirectorDeps) {
-    this.lighter = newLighter(deps.lighterSpec);
+    this.lighter = deps.initialLighter;
     this.enter('PICK');
   }
 
@@ -80,10 +82,13 @@ export class Director {
   }
 
   private doStrike() {
-    const r = strikeLighter(this.deps.lighterSpec, this.lighter, 0 /* P0 车内 windLevel=0 */);
+    const r = strikeLighter(this.deps.lighterSpec, this.lighter, 0 /* P0 车内 windLevel=0 */, this.deps.rand);
     this.lighter = r.state;
     if (r.ok) { this.lighterLit = true; this.lighterLitSince = Date.now(); this.enter('LIGHT'); }
-    // 失败：停在 STRIKE，火星已由页面触发 FX（sparked=r.sparked）
+    else if (!r.sparked) {
+      this.deps.onHint('打火机没火了——回仓库换一个或加点油');   // 油尽/石尽/报废：有别于搓空（可继续重试）
+    }
+    // 失败：停在 STRIKE；失败时页面仍触发火星 FX（搓空也有火花）
   }
 
   private extinguishLighterAfterFill() { this.lighterLit = false; }
@@ -95,16 +100,16 @@ export class Director {
     if (this.phase === 'SMOKE' || this.phase === 'LIGHT') {
       this.cig = tick(this.cig, this.deps.cigSpec, dtSec);
       if (this.cig.phase === 'burnt') {
+        this.inhaling = false;
         this.enter('ARCHIVE');
         this.deps.onFinish({ cig: this.cig, seconds: Math.round((Date.now() - this.startTs) / 1000) });
       }
     }
-    // 打火机火苗 3 秒后自熄（未点烟）
-    if (this.lighterLit && Date.now() - this.lighterLitSince > 3000 && this.phase !== 'LIGHT') {
+    // 火苗 3 秒未点烟自熄：回搓轮（点不着就得再搓，仪式感）
+    if (this.phase === 'LIGHT' && Date.now() - this.lighterLitSince > 3000) {
       this.lighterLit = false;
-      if (this.phase === 'STRIKE') { /* 停留 */ }
+      this.enter('STRIKE');
     }
-    if (this.phase === 'LIGHT' && !this.lighterLit) this.lighterLit = true; // LIGHT 阶段保持火苗
   }
 
   flickAsh(): number {
