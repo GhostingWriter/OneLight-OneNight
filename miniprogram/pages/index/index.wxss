@@ -1,2 +1,10 @@
-.gl { width: 100vw; height: 80vh; display: block; }
-.tip { text-align: center; padding: 24rpx; color: #d4b06a; }
+.page { padding: 60rpx 40rpx; display: flex; flex-direction: column; gap: 28rpx; }
+.title { font-size: 64rpx; font-weight: 700; letter-spacing: 8rpx; color: #f0e6d2; }
+.subtitle { color: #8a857a; font-size: 26rpx; }
+.row { display: flex; justify-content: space-around; }
+.col { text-align: center; }
+.num { font-size: 56rpx; color: #d4b06a; font-weight: 700; }
+.lab { font-size: 22rpx; color: #8a857a; margin-top: 6rpx; }
+.row-between { display: flex; justify-content: space-between; font-size: 28rpx; }
+.main-btn { margin-top: 20rpx; font-size: 34rpx; padding: 28rpx 0; }
+.links { display: flex; justify-content: space-between; color: #8a857a; font-size: 26rpx; padding: 0 10rpx; }
