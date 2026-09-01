@@ -1,13 +1,15 @@
 // B2+B3+B4: RitualFX 编队 + 程序化烟支 demo 页（烟头处侧流烟、打火机 wick 火焰 + fps）
 // 吐烟/火星由仪式页手势触发（C3 接入），本页不调用；灰屑由下方 ~8s 自动弹灰触发
 // 相机在页内覆写回 S3 原参数（fov 45 / z=5）；Engine 默认 fov 42 / z=6 是仪式页取景
+// B5：右侧加挂蓝盒一次性 LighterMesh（~4s 自动 onStrike 演示搓轮动画），黄铜机保持 raw group 演示
 import * as THREE from 'three-platformize';
 import { createBrassCourier } from '../../src/render/assets/brassCourier';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
 import { RitualFX } from '../../src/render/particles';
 import { Engine, acquireWebglCanvas } from '../../src/render/engine';
 import { CigaretteMesh } from '../../src/render/cigaretteMesh';
-import { cigById } from '../../src/domain/catalog';
+import { LighterMesh } from '../../src/render/lighterMesh';
+import { cigById, lighterById } from '../../src/domain/catalog';
 import { initialCig, light, tick, flick } from '../../src/domain/cigarette';
 
 Page({
@@ -53,6 +55,12 @@ Page({
     let cig = light(initialCig);
     let flickMs = 0; // 距上次弹灰的累计毫秒
 
+    // B5：蓝盒一次性（另一资产走 LighterMesh 封装；火焰仍留黄铜机 wick，此处仅演示击打搓轮动画）
+    const blue = new LighterMesh(lighterById('bluebox'));
+    blue.group.position.set(1.2, -0.3, 0);
+    engine.scene.add(blue.group);
+    let strikeMs = 0; // 距上次自动击打的累计毫秒
+
     let frames = 0, last = Date.now();
     engine.start((dt, t) => {
       lighter.rotation.y += dt * 0.8;
@@ -74,6 +82,14 @@ Page({
         cig = r.state;
         fx.emitAshFall(cigMesh.emberTipWorld(), r.dropped);
         flickMs = 0;
+      }
+
+      // B5：蓝盒机推进击打动画，~4s 自动搓轮一次
+      blue.update(dt);
+      strikeMs += dt * 1000;
+      if (strikeMs > 4000) {
+        blue.onStrike();
+        strikeMs = 0;
       }
 
       fx.update();
