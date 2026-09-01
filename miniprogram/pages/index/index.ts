@@ -1,5 +1,6 @@
-// Spike S1: 验证 three-platformize 在微信小程序内可用（旋转金属立方体 + 帧率）
+// Spike S2: 程序化黄铜打火机「黄铜信使」资产验证（旋转 + 上盖周期开合 + 帧率）
 import * as THREE from 'three-platformize';
+import { createBrassCourier } from '../../src/render/assets/brassCourier';
 
 Page({
   data: { fps: 0, rev: THREE.REVISION || '?' },
@@ -23,19 +24,18 @@ Page({
     key.position.set(2, 3, 4);
     scene.add(key);
 
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 1.6, 1.6),
-      new THREE.MeshStandardMaterial({ color: 0xd4b06a, metalness: 0.85, roughness: 0.35 })
-    );
-    scene.add(box);
+    const lighter = createBrassCourier();
+    const lid = lighter.getObjectByName('lid')!;
+    lighter.position.y = -0.2; // 取景微调：资产约 1.3 单位高、近似居中
+    scene.add(lighter);
 
     let frames = 0, last = Date.now(), lastT = last;
     const loop = () => {
       const t = Date.now();
       const dt = (t - lastT) / 1000;
       lastT = t;
-      box.rotation.x += dt * 0.8;
-      box.rotation.y += dt * 1.1;
+      lighter.rotation.y += dt * 0.8;
+      if (lid) lid.rotation.x = Math.sin(t / 400) > 0 ? 0 : -Math.PI * 0.55; // 约 2 秒开合一次
       renderer.render(scene, camera);
       frames++;
       if (t - last > 1000) {
