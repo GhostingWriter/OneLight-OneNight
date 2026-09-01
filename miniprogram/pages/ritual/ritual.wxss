@@ -1,0 +1,6 @@
+.stage { width: 100vw; height: 100vh; position: relative; background: #0d0b09; }
+.gl { width: 100vw; height: 100vh; display: block; }
+.hud { position: absolute; left: 0; right: 0; bottom: 0; padding: 32rpx 40rpx 60rpx; pointer-events: none; }
+.hint { text-align: center; color: #d4b06a; font-size: 30rpx; letter-spacing: 2rpx; }
+.meta { text-align: center; color: #8a857a; font-size: 22rpx; margin-top: 12rpx; }
+.health-warn { margin-top: 20rpx; }

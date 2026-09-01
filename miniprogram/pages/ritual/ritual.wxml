@@ -1,1 +1,10 @@
-<view></view>
+<view class="stage">
+  <canvas type="webgl" id="gl" class="gl"
+    bindtouchstart="onTouchStart" bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
+  <view class="hud">
+    <view class="hint">{{hint}}</view>
+    <view class="meta">{{metaText}}</view>
+    <view class="health-warn">吸烟有害健康 · 虚拟演绎</view>
+  </view>
+</view>
