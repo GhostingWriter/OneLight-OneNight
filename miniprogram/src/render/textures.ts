@@ -10,7 +10,7 @@ export function makeSoftSpriteTexture(): THREE.Texture {
   grad.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 64);
+  // CanvasTexture 构造器已置 needsUpdate，无需重复设置
   const tex = new THREE.CanvasTexture(c as any);
-  tex.needsUpdate = true;
   return tex;
 }

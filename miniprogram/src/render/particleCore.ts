@@ -1,7 +1,10 @@
 // 通用 GPU 粒子系统：环形缓冲 + 顶点着色器计算轨迹（curl 近似扰动 + 风）
 // 所有粒子子系统（烟/火/灰/火星）共用本类，差异仅在 ParticleSystemConfig
+// 柔光贴图为模块级懒共享：多套系统共用一份纹理，统一由 disposeSharedSpriteTexture() 释放
 import * as THREE from 'three-platformize';
 import { makeSoftSpriteTexture } from './textures';
+
+let sharedTex: THREE.Texture | null = null;
 
 export interface ParticleSystemConfig {
   max: number;                      // 粒子上限
@@ -17,7 +20,7 @@ const VERT = `
 attribute vec3 aVel; attribute float aBirth; attribute float aLife;
 attribute float aSize; attribute float aSeed;
 uniform float uTime; uniform vec2 uWind; uniform float uTurb; uniform float uGravity;
-uniform float uScaleStart; uniform float uScaleEnd;
+uniform float uScaleStart; uniform float uScaleEnd; uniform float uSizeFactor;
 varying float vAge;
 void main() {
   float t = uTime - aBirth;
@@ -31,7 +34,7 @@ void main() {
   pos.y += (uGravity + uWind.y) * age * age;
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   float size = mix(uScaleStart, uScaleEnd, age) * aSize;
-  gl_PointSize = t > aLife ? 0.0 : size * (300.0 / max(0.1, -mv.z));
+  gl_PointSize = t > aLife ? 0.0 : min(size * (uSizeFactor / max(0.1, -mv.z)), 256.0);
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -66,12 +69,12 @@ export class ParticleSystem {
       size: new Float32Array(n), seed: new Float32Array(n),
     };
     this.geo = new THREE.BufferGeometry();
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.attrs.pos, 3));
-    this.geo.setAttribute('aVel', new THREE.BufferAttribute(this.attrs.vel, 3));
-    this.geo.setAttribute('aBirth', new THREE.BufferAttribute(this.attrs.birth, 1));
-    this.geo.setAttribute('aLife', new THREE.BufferAttribute(this.attrs.life, 1));
-    this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.attrs.size, 1));
-    this.geo.setAttribute('aSeed', new THREE.BufferAttribute(this.attrs.seed, 1));
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.attrs.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('aVel', new THREE.BufferAttribute(this.attrs.vel, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('aBirth', new THREE.BufferAttribute(this.attrs.birth, 1).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('aLife', new THREE.BufferAttribute(this.attrs.life, 1).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.attrs.size, 1).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('aSeed', new THREE.BufferAttribute(this.attrs.seed, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, blending: cfg.blending,
@@ -79,7 +82,8 @@ export class ParticleSystem {
         uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0, 0) },
         uTurb: { value: cfg.turbulence }, uGravity: { value: cfg.gravity },
         uScaleStart: { value: cfg.scaleStart }, uScaleEnd: { value: cfg.scaleEnd },
-        uTex: { value: makeSoftSpriteTexture() },
+        uSizeFactor: { value: 300 }, // 透视点尺寸因子；预期经 setSizeFactor(canvas.height*0.5) 校准
+        uTex: { value: sharedTex ||= makeSoftSpriteTexture() },
         uColorA: { value: new THREE.Color(cfg.colorA) },
         uColorB: { value: new THREE.Color(cfg.colorB) },
         uOpacity: { value: cfg.opacity },
@@ -107,5 +111,14 @@ export class ParticleSystem {
 
   update() { this.mat.uniforms.uTime.value = (Date.now() - this.t0) / 1000; }
   setWind(x: number, y: number) { (this.mat.uniforms.uWind.value as THREE.Vector2).set(x, y); }
+  /** 点尺寸透视因子：预期传 drawingBufferHeight * 0.5（对齐 three PointsMaterial sizeAttenuation 约定） */
+  setSizeFactor(px: number) { this.mat.uniforms.uSizeFactor.value = px; }
+  // 注意：共享柔光贴图不在此释放（多系统共用），页面彻底卸载时调 disposeSharedSpriteTexture()
   dispose() { this.geo.dispose(); this.mat.dispose(); }
+}
+
+/** 页面彻底卸载时释放共享柔光贴图 */
+export function disposeSharedSpriteTexture() {
+  sharedTex?.dispose();
+  sharedTex = null;
 }
