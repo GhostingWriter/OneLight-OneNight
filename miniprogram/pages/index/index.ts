@@ -8,6 +8,7 @@ Page({
     quotaLeft: 1, tickets: 0, streak: 0, buttCount: 0,
     activeCigName: '', activeLighterName: '', canStart: true, dayUsed: false,
     soundOn: true, openingCopy: SCENES[0].openingCopy,
+    ageConfirmed: true, // 默认 true 避免首帧闪弹；onShow 读档后若为 false 再弹门槛
   },
 
   async onShow() {
@@ -24,8 +25,9 @@ Page({
       activeCigName: cigById(d.inventory.activeCigId).name,
       activeLighterName: lighterById(d.inventory.activeLighterId).name + (lighterDead ? '（没火了）' : ''),
       soundOn: d.settings.soundOn,
-      canStart: !d.quota.dayUsed && stockOk,
+      canStart: !d.quota.dayUsed && stockOk && d.ageConfirmed,
       dayUsed: d.quota.dayUsed,
+      ageConfirmed: d.ageConfirmed,
     });
     setSoundOn(d.settings.soundOn);
   },
@@ -34,6 +36,12 @@ Page({
     if (!this.data.canStart) return;
     const d = await ensureSettled();
     wx.navigateTo({ url: `/pages/ritual/ritual?cigId=${d.inventory.activeCigId}` });
+  },
+
+  onAgeConfirmed() {
+    this.setData({ ageConfirmed: true });
+    // 重跑 onShow 重算 canStart（异步，fire-and-forget）
+    (this as any).onShow();
   },
 
   goAshtray() { wx.navigateTo({ url: '/pages/ashtray/ashtray' }); },

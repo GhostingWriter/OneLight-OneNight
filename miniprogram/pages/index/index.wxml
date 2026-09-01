@@ -1,4 +1,5 @@
 <view class="page">
+  <age-gate show="{{!ageConfirmed}}" bind:confirmed="onAgeConfirmed"/>
   <view class="title">借个火</view>
   <view class="subtitle">{{openingCopy}}</view>
 
