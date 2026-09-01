@@ -1,1 +1,12 @@
-<view></view>
+<view class="page">
+  <view class="head">电子烟灰缸</view>
+  <view wx:if="{{entries.length === 0}}" class="empty">还干净着。</view>
+  <view wx:for="{{entries}}" wx:key="ts" class="card entry">
+    <view class="row-between">
+      <text class="gold">{{item.cigName}}</text>
+      <text class="dim">{{item.when}}</text>
+    </view>
+    <view class="meta">{{item.puffs}} 口 · {{item.duration}} · {{item.lighterName}} · {{item.sceneName}}</view>
+  </view>
+  <view class="health-warn">吸烟有害健康</view>
+</view>

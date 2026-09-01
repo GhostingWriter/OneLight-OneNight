@@ -1,0 +1,5 @@
+.page { padding: 40rpx; display: flex; flex-direction: column; gap: 20rpx; }
+.head { font-size: 40rpx; font-weight: 700; color: #f0e6d2; }
+.empty { color: #8a857a; padding: 80rpx 0; text-align: center; }
+.entry .dim { color: #8a857a; font-size: 22rpx; }
+.entry .meta { color: #a09a8d; font-size: 24rpx; margin-top: 10rpx; }
