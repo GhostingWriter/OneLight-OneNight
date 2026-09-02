@@ -1,10 +1,16 @@
 // 通用 GPU 粒子系统：环形缓冲 + 顶点着色器计算轨迹（curl 近似扰动 + 风）
 // 所有粒子子系统（烟/火/灰/火星）共用本类，差异仅在 ParticleSystemConfig
-// 柔光贴图为模块级懒共享：多套系统共用一份纹理，统一由 disposeSharedSpriteTexture() 释放
+// 柔光贴图/烟团贴图均为模块级懒共享：多套系统共用一份纹理，统一由 disposeSharedSpriteTexture() 释放
 import * as THREE from 'three-platformize';
-import { makeSoftSpriteTexture } from './textures';
+import { makeSoftSpriteTexture, makeSmokePuffTexture } from './textures';
 
 let sharedTex: THREE.Texture | null = null;
+let sharedPuffTex: THREE.Texture | null = null;
+
+/** 烟团贴图（絮状结构）：模块级懒共享，sideStream/exhale 共用同一实例 */
+export function getSmokePuffTexture(): THREE.Texture {
+  return (sharedPuffTex ||= makeSmokePuffTexture());
+}
 
 export interface ParticleSystemConfig {
   max: number;                      // 粒子上限
@@ -14,6 +20,7 @@ export interface ParticleSystemConfig {
   scaleStart: number; scaleEnd: number; // 点尺寸(px @300 距离) 随龄变化
   turbulence: number;               // 侧向涡卷强度
   gravity: number;                  // 负值上升 / 正值下坠
+  tex?: THREE.Texture;              // 自定义粒子贴图；缺省共享柔光软点
 }
 
 const VERT = `
@@ -21,11 +28,12 @@ attribute vec3 aVel; attribute float aBirth; attribute float aLife;
 attribute float aSize; attribute float aSeed;
 uniform float uTime; uniform vec2 uWind; uniform float uTurb; uniform float uGravity;
 uniform float uScaleStart; uniform float uScaleEnd; uniform float uSizeFactor;
-varying float vAge;
+varying float vAge; varying float vSeed;
 void main() {
   float t = uTime - aBirth;
   float age = clamp(t / aLife, 0.0, 1.0);
   vAge = age;
+  vSeed = aSeed;
   vec3 pos = position + aVel * t;
   float w = uTime * 0.7 + aSeed * 6.2831;
   pos.x += sin(w + pos.y * 1.7) * uTurb * age;
@@ -40,9 +48,12 @@ void main() {
 
 const FRAG = `
 uniform sampler2D uTex; uniform vec3 uColorA; uniform vec3 uColorB; uniform float uOpacity;
-varying float vAge;
+varying float vAge; varying float vSeed;
 void main() {
-  vec4 tex = texture2D(uTex, gl_PointCoord);
+  float ang = vSeed * 6.2831 + vAge * 1.6;           // 随机初始角 + 缓慢自转
+  vec2 uv = gl_PointCoord - 0.5;
+  float cs = cos(ang), sn = sin(ang);
+  vec4 tex = texture2D(uTex, mat2(cs, -sn, sn, cs) * uv + 0.5);
   float fade = smoothstep(0.0, 0.15, vAge) * (1.0 - smoothstep(0.55, 1.0, vAge));
   vec3 col = mix(uColorA, uColorB, vAge);
   float a = tex.a * fade * uOpacity;
@@ -58,7 +69,7 @@ export class ParticleSystem {
   private cursor = 0;
   private attrs: { pos: Float32Array; vel: Float32Array; birth: Float32Array;
                    life: Float32Array; size: Float32Array; seed: Float32Array };
-  private t0 = Date.now();
+  private time = 0;
 
   constructor(cfg: ParticleSystemConfig) {
     this.cfg = cfg;
@@ -83,7 +94,7 @@ export class ParticleSystem {
         uTurb: { value: cfg.turbulence }, uGravity: { value: cfg.gravity },
         uScaleStart: { value: cfg.scaleStart }, uScaleEnd: { value: cfg.scaleEnd },
         uSizeFactor: { value: 300 }, // 透视点尺寸因子；预期经 setSizeFactor(canvas.height*0.5) 校准
-        uTex: { value: sharedTex ||= makeSoftSpriteTexture() },
+        uTex: { value: cfg.tex ?? (sharedTex ||= makeSoftSpriteTexture()) },
         uColorA: { value: new THREE.Color(cfg.colorA) },
         uColorB: { value: new THREE.Color(cfg.colorB) },
         uOpacity: { value: cfg.opacity },
@@ -97,7 +108,7 @@ export class ParticleSystem {
     const i = this.cursor; this.cursor = (this.cursor + 1) % this.cfg.max;
     this.attrs.pos[i * 3] = origin.x; this.attrs.pos[i * 3 + 1] = origin.y; this.attrs.pos[i * 3 + 2] = origin.z;
     this.attrs.vel[i * 3] = vel.x; this.attrs.vel[i * 3 + 1] = vel.y; this.attrs.vel[i * 3 + 2] = vel.z;
-    this.attrs.birth[i] = (Date.now() - this.t0) / 1000;
+    this.attrs.birth[i] = this.time;
     this.attrs.life[i] = lifeSec;
     this.attrs.size[i] = size;
     this.attrs.seed[i] = Math.random();
@@ -109,7 +120,11 @@ export class ParticleSystem {
     (this.geo.getAttribute('aSeed') as THREE.BufferAttribute).needsUpdate = true;
   }
 
-  update() { this.mat.uniforms.uTime.value = (Date.now() - this.t0) / 1000; }
+  // 单调时钟：防系统跳时——快进/NTP 校时会让 Date.now 差值出现巨幅负 uTime，粒子全部 fade=0 不可见
+  update(dtSec = 1 / 60) {
+    this.time += dtSec;
+    this.mat.uniforms.uTime.value = this.time;
+  }
   setWind(x: number, y: number) { (this.mat.uniforms.uWind.value as THREE.Vector2).set(x, y); }
   /** 运行时改写寿命颜色 ramp 两端（如吐烟按烟支 smokeTint 着色） */
   setColors(a: number, b: number) {
@@ -118,12 +133,14 @@ export class ParticleSystem {
   }
   /** 点尺寸透视因子：预期传 drawingBufferHeight * 0.5（对齐 three PointsMaterial sizeAttenuation 约定） */
   setSizeFactor(px: number) { this.mat.uniforms.uSizeFactor.value = px; }
-  // 注意：共享柔光贴图不在此释放（多系统共用），页面彻底卸载时调 disposeSharedSpriteTexture()
+  // 注意：共享柔光/烟团贴图不在此释放（多系统共用），页面彻底卸载时调 disposeSharedSpriteTexture()
   dispose() { this.geo.dispose(); this.mat.dispose(); }
 }
 
-/** 页面彻底卸载时释放共享柔光贴图 */
+/** 页面彻底卸载时释放共享柔光贴图与烟团贴图 */
 export function disposeSharedSpriteTexture() {
   sharedTex?.dispose();
   sharedTex = null;
+  sharedPuffTex?.dispose();
+  sharedPuffTex = null;
 }

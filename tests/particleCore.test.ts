@@ -53,14 +53,15 @@ describe('ParticleSystem', () => {
     expect([a.pos[0], a.pos[1], a.pos[2]]).toEqual([9, 9, 9]);
   });
 
-  it('(d) update() 将 uTime 置为 > 0', () => {
-    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1000); // 构造与 update 同毫秒会得 0，需可控时钟
+  it('(d) update(dt) 单调推进 uTime，spawn 的 birth 取自同一时钟', () => {
     const ps = new ParticleSystem(cfg(4));
     expect((ps as any).mat.uniforms.uTime.value).toBe(0);
-    nowSpy.mockReturnValue(1500);
-    ps.update();
+    ps.update(0.5);
     expect((ps as any).mat.uniforms.uTime.value).toBeCloseTo(0.5);
-    nowSpy.mockRestore();
+    ps.update(0.25);
+    expect((ps as any).mat.uniforms.uTime.value).toBeCloseTo(0.75);
+    ps.spawn(v3(1, 2, 3), v3(0, 0.6, 0), 4, 0.8);
+    expect((ps as any).attrs.birth[0]).toBeCloseTo(0.75); // 单调时钟：birth=当前粒子时间，与 Date.now 解耦
   });
 
   it('(e) setWind(1,2) 反映到 uWind uniform', () => {

@@ -51,7 +51,8 @@ export class Engine {
     const loop = () => {
       if (!this.running) return;
       const t = Date.now();
-      const dt = Math.min(0.05, (t - this.lastT) / 1000);
+      // dt 钳到 [0,0.05]：时钟跳变（NTP 校时/测试快进）会产生巨幅负差值，负 dt 会污染全部下游时间累加器
+      const dt = Math.max(0, Math.min(0.05, (t - this.lastT) / 1000));
       this.lastT = t;
       update(dt, t);
       this.renderer.render(this.scene, this.camera);

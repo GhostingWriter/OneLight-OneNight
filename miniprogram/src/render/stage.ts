@@ -54,7 +54,7 @@ export class RitualStage {
     this.emberLight.position.copy(this.cig.emberTipWorld()); // tipScratch 即取即用，copy 后失效
     this.emberLight.intensity = emberIntensity * 3.5;
     this.lighter.update(dtSec);
-    this.fx.update();
+    this.fx.update(dtSec);
   }
 
   /** 释放本舞台拥有的资源（粒子系统 + env 纹理）。烟支/打火机网格的 geo/mat 随画布销毁

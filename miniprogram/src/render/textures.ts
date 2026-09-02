@@ -30,6 +30,21 @@ export function makeCorkTexture(tint: string): THREE.Texture {
   return t;
 }
 
+// 烟团：多个错位半透明模糊圆叠出絮状内部结构（sideStream/exhale 共用）
+export function makeSmokePuffTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 } as any);
+  const ctx = c.getContext('2d');
+  const blob = (x: number, y: number, r: number, a: number) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,255,255,${a})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  };
+  blob(64, 64, 60, 0.30); blob(46, 58, 34, 0.34); blob(80, 52, 30, 0.30); blob(62, 84, 28, 0.26);
+  const tex = new THREE.CanvasTexture(c as any);
+  return tex;
+}
+
 // 卷烟纸：纸白 + 极淡横向罗纹（纸底色从 0xE8DFC8 微调向冷白 0xEDE7DA：白桥滤嘴 #e8d9b8
 // 与原纸色色相几乎重合，暖橙 keyLight 下会糊成一段，冷白拉开色相——keyLight 本身不动）
 export function makePaperTexture(): THREE.Texture {

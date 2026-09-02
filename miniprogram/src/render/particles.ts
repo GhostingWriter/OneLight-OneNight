@@ -1,7 +1,7 @@
 // 粒子系统编队：一个 RitualFX 持有全部子系统，按状态机事件驱动
 // 数值为初版调参基线，执行者可在 ±40% 内微调手感后回填本文件
 import * as THREE from 'three-platformize';
-import { ParticleSystem } from './particleCore';
+import { ParticleSystem, getSmokePuffTexture } from './particleCore';
 import { CigSpec } from '../domain/types';
 
 // 吐烟渐变冷端：构造基线与 setColors 重着色共用同一常量（首次吐烟不再悄悄改调色）
@@ -17,13 +17,15 @@ export class RitualFX {
   constructor() {
     this.sideStream = new ParticleSystem({
       max: 300, blending: THREE.NormalBlending,
-      colorA: 0xc9ccd4, colorB: 0x565a63, opacity: 0.28,
-      scaleStart: 4, scaleEnd: 30, turbulence: 0.55, gravity: -0.4,
+      colorA: 0xc9ccd4, colorB: 0x565a63, opacity: 0.34,
+      scaleStart: 3, scaleEnd: 30, turbulence: 0.55, gravity: -0.4,
+      tex: getSmokePuffTexture(),
     });
     this.exhale = new ParticleSystem({
       max: 500, blending: THREE.NormalBlending,
-      colorA: 0xd8dae0, colorB: EXHALE_COLOR_B, opacity: 0.4,
-      scaleStart: 8, scaleEnd: 52, turbulence: 0.7, gravity: -0.25,
+      colorA: 0xd8dae0, colorB: EXHALE_COLOR_B, opacity: 0.5,
+      scaleStart: 8, scaleEnd: 64, turbulence: 0.7, gravity: -0.25,
+      tex: getSmokePuffTexture(),
     });
     this.flame = new ParticleSystem({
       max: 220, blending: THREE.AdditiveBlending,
@@ -57,7 +59,7 @@ export class RitualFX {
     for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.setSizeFactor(px);
   }
 
-  update() { for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.update(); }
+  update(dtSec?: number) { for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.update(dtSec); }
 
   /** 阴燃侧流烟：调用方每帧以概率/间隔调用 */
   emitSideStream(emberTip: THREE.Vector3, dtSec: number) {
