@@ -1,12 +1,18 @@
 <view class="page">
-  <view class="head">电子烟灰缸</view>
-  <view wx:if="{{entries.length === 0}}" class="empty">还干净着。</view>
-  <view wx:for="{{entries}}" wx:key="ts" class="card entry">
-    <view class="row-between">
-      <text class="gold">{{item.cigName}}</text>
-      <text class="dim">{{item.when}}</text>
+  <view class="head">烟灰缸</view>
+  <view class="sub">{{entries.length || 0}} 个烟蒂</view>
+
+  <view class="timeline" wx:if="{{entries.length}}">
+    <view wx:for="{{entries}}" wx:key="ts" class="t-item">
+      <view class="t-node"></view>
+      <view class="t-card card">
+        <view class="t-title serif">{{item.cigName}} · {{item.sceneName}}</view>
+        <view class="t-meta">第 {{item.day + 1}} 天 · {{item.puffs}} 口 · {{item.duration}}</view>
+      </view>
     </view>
-    <view class="meta">{{item.puffs}} 口 · {{item.duration}} · {{item.lighterName}} · {{item.sceneName}}</view>
   </view>
+
+  <view class="empty" wx:else>还没有人掐灭过烟蒂。今晚的这根，抽完会留在这里。</view>
+
   <view class="health-warn">吸烟有害健康</view>
 </view>

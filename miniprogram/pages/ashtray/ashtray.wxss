@@ -1,5 +1,13 @@
 .page { padding: 40rpx; display: flex; flex-direction: column; gap: 20rpx; }
-.head { font-size: 40rpx; font-weight: 700; color: #f0e6d2; }
-.empty { color: #8a857a; padding: 80rpx 0; text-align: center; }
-.entry .dim { color: #8a857a; font-size: 22rpx; }
-.entry .meta { color: #a09a8d; font-size: 24rpx; margin-top: 10rpx; }
+.head { font-size: 40rpx; font-weight: 700; color: var(--ink-hi); letter-spacing: 4rpx; }
+.sub { color: var(--ink-lo); font-size: var(--fs-micro); letter-spacing: 2rpx; margin-top: -8rpx; }
+.timeline { position: relative; margin-top: 12rpx; padding-left: 36rpx; display: flex; flex-direction: column; gap: 24rpx; }
+.timeline::before { content: ''; position: absolute; left: 10rpx; top: 12rpx; bottom: 12rpx; width: 1rpx; background: var(--line); }
+.t-item { position: relative; }
+.t-node { position: absolute; left: -32rpx; top: 30rpx; width: 14rpx; height: 14rpx; border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, var(--fire), var(--ember) 70%);
+  box-shadow: 0 0 12rpx rgba(255,58,0,.5); }
+.t-card { padding: 24rpx 28rpx; }
+.t-title { font-size: 28rpx; color: var(--ink-hi); letter-spacing: 2rpx; }
+.t-meta { font-size: var(--fs-micro); color: var(--ink-lo); margin-top: 8rpx; }
+.empty { color: var(--ink-lo); padding: 80rpx 0; text-align: center; font-size: 26rpx; letter-spacing: 2rpx; }
