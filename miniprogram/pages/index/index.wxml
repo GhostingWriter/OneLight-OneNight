@@ -1,23 +1,30 @@
 <view class="page">
   <age-gate show="{{!ageConfirmed}}" bind:confirmed="onAgeConfirmed"/>
-  <view class="title">借个火</view>
-  <view class="subtitle">{{openingCopy}}</view>
+  <view class="safe-top" style="height: {{statusBarH + 10}}px"></view>
 
-  <view class="card row">
-    <view class="col"><view class="num">{{quotaLeft}}</view><view class="lab">今日配额</view></view>
-    <view class="col"><view class="num">{{tickets}}</view><view class="lab">烟票</view></view>
-    <view class="col"><view class="num">{{streak}}</view><view class="lab">连忍天数</view></view>
+  <view class="head">
+    <view class="title serif">借个火</view>
+    <view class="subtitle">{{openingCopy}}</view>
   </view>
 
-  <view class="card">
-    <view class="row-between">
-      <text>选一支：{{activeCigName}}</text>
-      <text class="gold" bindtap="goLocker">换 ›</text>
+  <view class="quota card">
+    <view class="q-col"><view class="q-num">{{quotaLeft}}</view><view class="q-lab">今日配额</view></view>
+    <view class="q-div"></view>
+    <view class="q-col"><view class="q-num">{{tickets}}</view><view class="q-lab">烟票</view></view>
+    <view class="q-div"></view>
+    <view class="q-col"><view class="q-num">{{streak}}</view><view class="q-lab">连忍天数</view></view>
+  </view>
+
+  <view class="hero card">
+    <view class="hero-tag">今晚的这根 · {{activeCigName}}</view>
+    <view class="cig-stage">
+      <view class="cig-art">
+        <view class="cig-filter" style="background: {{filterColor}}"></view>
+        <view class="cig-band"></view>
+        <view class="cig-paper"></view>
+      </view>
     </view>
-    <view class="row-between" style="margin-top:20rpx">
-      <text>取火：{{activeLighterName}}</text>
-      <text class="gold" bindtap="goLocker">换 ›</text>
-    </view>
+    <view class="pick-row"><text>取火 · {{activeLighterName}}</text><text class="gold" bindtap="goLocker">换 ›</text></view>
   </view>
 
   <button class="btn-primary main-btn" bindtap="startRitual" disabled="{{!canStart}}">

@@ -9,11 +9,15 @@ Page({
     activeCigName: '', activeLighterName: '', canStart: true, dayUsed: false,
     soundOn: true, openingCopy: SCENES[0].openingCopy,
     ageConfirmed: true, // 默认 true 避免首帧闪弹；onShow 读档后若为 false 再弹门槛
+    statusBarH: 20, filterColor: '#e8d9b8', activeCigId: 'baiqiao',
   },
 
   async onShow() {
     preloadSfx();
     const d = await ensureSettled();
+    const win = wx.getWindowInfo();
+    this.setData({ statusBarH: win.statusBarHeight || 20 });
+    const activeSpec = cigById(d.inventory.activeCigId);
     const stockOk = d.inventory.activeCigId === 'baiqiao' || (d.inventory.cigCounts[d.inventory.activeCigId] || 0) > 0;
     const activeLighter = d.inventory.lighters.find((l) => l.specId === d.inventory.activeLighterId);
     const lighterDead = activeLighter ? (activeLighter.dead || activeLighter.oil <= 0 || activeLighter.flint <= 0) : false;
@@ -22,7 +26,9 @@ Page({
       tickets: d.quota.tickets,
       streak: d.quota.restraintStreak,
       buttCount: d.ashtray.length,
-      activeCigName: cigById(d.inventory.activeCigId).name,
+      activeCigName: activeSpec.name,
+      activeCigId: activeSpec.id,
+      filterColor: activeSpec.filterColor,
       activeLighterName: lighterById(d.inventory.activeLighterId).name + (lighterDead ? '（没火了）' : ''),
       soundOn: d.settings.soundOn,
       canStart: !d.quota.dayUsed && stockOk && d.ageConfirmed,

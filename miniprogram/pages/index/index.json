@@ -1,1 +1,4 @@
-{ "usingComponents": { "age-gate": "/components/age-gate/age-gate" } }
+{
+  "navigationStyle": "custom",
+  "usingComponents": { "age-gate": "/components/age-gate/age-gate" }
+}
