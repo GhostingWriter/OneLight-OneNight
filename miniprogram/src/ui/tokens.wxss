@@ -6,6 +6,8 @@ page {
   --gold: #D4B06A;        --fire: #FF6A2B;       --ember: #FF3A00;
   --smoke: #8B92A3;       --paper: #E8DFC8;      --warn: #B03A2E;
   --ink-hi: #F0E6D2;      --ink: #C9C2B4;        --ink-lo: #8A857A;
+  /* 稀有度 */
+  --rar-common: #4A4640; --rar-rare: #5A6A8A; --rar-epic: #D4B06A;
   /* 字阶 rpx */
   --fs-hero: 64rpx; --fs-title: 40rpx; --fs-body: 30rpx; --fs-sub: 26rpx; --fs-micro: 22rpx;
   /* 形 */

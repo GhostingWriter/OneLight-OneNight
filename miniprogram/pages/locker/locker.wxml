@@ -1,29 +1,31 @@
 <view class="page">
   <view class="head">仓库 <text class="gold">{{tickets}} 烟票</text></view>
 
-  <view class="sec">烟支</view>
-  <view wx:for="{{cigs}}" wx:key="id" class="card row-between">
-    <view>
-      <view>{{item.name}} <text class="dim">{{item.rarity}}</text></view>
-      <view class="meta">{{item.blurb}}</view>
+  <view class="sec">烟 支</view>
+  <view wx:for="{{cigs}}" wx:key="id" class="card item rarity-{{item.rarity}}">
+    <view class="spine"></view>
+    <view class="item-body">
+      <view class="name serif">{{item.name}} <text class="dim">{{item.rarity === 'common' ? '普通' : item.rarity === 'rare' ? '稀有' : '史诗'}}</text></view>
+      <view class="blurb">{{item.blurb}}</view>
       <view class="meta">库存 {{item.count || 0}}</view>
     </view>
-    <button size="mini" class="btn-primary" bindtap="pickCig" data-id="{{item.id}}" disabled="{{!item.selectable}}">
+    <button size="mini" class="btn-primary act" bindtap="pickCig" data-id="{{item.id}}" disabled="{{!item.selectable}}">
       {{item.selected ? '使用中' : item.selectable ? '选它' : '去搞票'}}
     </button>
   </view>
 
-  <view class="sec">打火机</view>
-  <view wx:for="{{lighters}}" wx:key="id" class="card row-between">
-    <view>
-      <view>{{item.name}} <text class="dim">{{item.kind === 'disposable' ? '一次性' : '煤油防风'}}</text></view>
-      <view class="meta">{{item.blurb}}</view>
+  <view class="sec">打 火 机</view>
+  <view wx:for="{{lighters}}" wx:key="id" class="card item {{item.kind === 'kerosene' ? 'rarity-epic' : 'rarity-common'}}">
+    <view class="spine"></view>
+    <view class="item-body">
+      <view class="name serif">{{item.name}} <text class="dim">{{item.kind === 'disposable' ? '一次性' : '煤油防风'}}</text></view>
+      <view class="blurb">{{item.blurb}}</view>
       <view class="meta">{{item.statusText}}</view>
     </view>
     <view class="col-btns">
-      <button wx:if="{{item.owned && item.kind === 'disposable' && item.dead}}" size="mini" class="btn-primary" bindtap="newDisposable" data-id="{{item.id}}">再拿一个</button>
-      <button wx:if="{{item.owned && item.kind === 'kerosene'}}" size="mini" class="btn-primary" bindtap="refuel" data-id="{{item.id}}">加油</button>
-      <button size="mini" class="btn-primary" bindtap="pickLighter" data-id="{{item.id}}" disabled="{{!item.selectable}}">
+      <button wx:if="{{item.owned && item.kind === 'disposable' && item.dead}}" size="mini" class="btn-primary act" bindtap="newDisposable" data-id="{{item.id}}">再拿一个</button>
+      <button wx:if="{{item.owned && item.kind === 'kerosene'}}" size="mini" class="btn-primary act" bindtap="refuel" data-id="{{item.id}}">加油</button>
+      <button size="mini" class="btn-primary act" bindtap="pickLighter" data-id="{{item.id}}" disabled="{{!item.selectable}}">
         {{item.actionText}}
       </button>
     </view>

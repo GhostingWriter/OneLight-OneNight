@@ -1,6 +1,15 @@
 .page { padding: 40rpx; display: flex; flex-direction: column; gap: 18rpx; }
-.head { font-size: 40rpx; font-weight: 700; color: #f0e6d2; }
-.sec { color: #8a857a; font-size: 24rpx; margin-top: 16rpx; }
-.dim { color: #8a857a; font-size: 22rpx; }
-.meta { color: #a09a8d; font-size: 24rpx; margin-top: 8rpx; }
+.head { font-size: 40rpx; font-weight: 700; color: var(--ink-hi); letter-spacing: 4rpx; }
+.sec { color: var(--ink-lo); font-size: 24rpx; margin-top: 20rpx; letter-spacing: 8rpx; }
+.item { position: relative; display: flex; align-items: center; gap: 24rpx; padding-left: 40rpx; overflow: hidden; }
+.spine { position: absolute; left: 0; top: 0; bottom: 0; width: 8rpx; }
+.rarity-common .spine { background: var(--rar-common); }
+.rarity-rare .spine { background: var(--rar-rare); }
+.rarity-epic .spine { background: var(--rar-epic); }
+.item-body { flex: 1; min-width: 0; }
+.name { font-size: 30rpx; color: var(--ink-hi); letter-spacing: 2rpx; }
+.dim { color: var(--ink-lo); font-size: 22rpx; }
+.blurb { color: var(--ink); font-size: 24rpx; margin-top: 8rpx; }
+.meta { color: var(--ink-lo); font-size: 22rpx; margin-top: 8rpx; }
 .col-btns { display: flex; flex-direction: column; gap: 10rpx; }
+.act { font-size: 24rpx; padding: 0 24rpx; line-height: 2.4; }
