@@ -1,0 +1,14 @@
+/* 设计 tokens —— 全站唯一取值来源，页面样式禁止裸写色值 */
+page {
+  /* 色 */
+  --bg: #0A0908;          --panel: #141210;      --panel-2: #1B1815;
+  --line: #2E2A24;        --line-hi: rgba(255,255,255,.06);
+  --gold: #D4B06A;        --fire: #FF6A2B;       --ember: #FF3A00;
+  --smoke: #8B92A3;       --paper: #E8DFC8;      --warn: #B03A2E;
+  --ink-hi: #F0E6D2;      --ink: #C9C2B4;        --ink-lo: #8A857A;
+  /* 字阶 rpx */
+  --fs-hero: 64rpx; --fs-title: 40rpx; --fs-body: 30rpx; --fs-sub: 26rpx; --fs-micro: 22rpx;
+  /* 形 */
+  --r-s: 12rpx; --r-m: 20rpx; --r-l: 28rpx;
+  --serif: Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
+}

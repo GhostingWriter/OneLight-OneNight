@@ -1,25 +1,23 @@
+@import "src/ui/tokens.wxss";
+
 page {
-  background: #0b0b0d;
-  color: #e8e2d6;
+  background: var(--bg); color: var(--ink);
   font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
 }
 .card {
-  background: #15151a;
-  border: 1rpx solid #2a2a30;
-  border-radius: 20rpx;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1rpx solid var(--line);
+  border-top-color: var(--line-hi);           /* 上亮下暗：拟物受光 */
+  border-radius: var(--r-m);
   padding: 32rpx;
 }
-.gold { color: #d4b06a; }
+.gold { color: var(--gold); }
+.serif { font-family: var(--serif); letter-spacing: 4rpx; }
 .btn-primary {
-  background: linear-gradient(180deg, #3a3126, #2b241b);
-  border: 1rpx solid #d4b06a;
-  color: #f0e6d2;
-  border-radius: 16rpx;
+  background: linear-gradient(180deg, #3A3126, #2B241B);
+  border: 1rpx solid var(--gold); color: var(--ink-hi);
+  border-radius: var(--r-s);
 }
-.health-warn {
-  color: #b03a2e;
-  font-size: 20rpx;
-  letter-spacing: 2rpx;
-  text-align: center;
-  opacity: 0.85;
-}
+.btn-primary[disabled] { opacity: .4; }
+.btn-primary.button-hover { filter: brightness(1.25); }
+.health-warn { color: var(--warn); font-size: var(--fs-micro); letter-spacing: 2rpx; text-align: center; opacity: .85; }
