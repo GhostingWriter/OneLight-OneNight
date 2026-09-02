@@ -16,6 +16,9 @@ const PHASE_LABEL: Record<string, string> = {
   PICK: '备火', STRIKE: '搓火', LIGHT: '点烟', SMOKE: '吸一口', STUB: '掐灭', ARCHIVE: '熄灯',
 };
 
+// 手写 nullish 兜底：?? 是 ES2020 语法，IDE 编译产物不降级，真机 JS 引擎报 SyntaxError（全项目禁用 ?./??/||=）
+const coord = (a: any, b: any) => (a === undefined || a === null ? b : a);
+
 Page({
   data: { hint: '', metaText: '', phaseLabel: '', smoking: false, burnPct: 0, puffs: 0, ashPct: 0 },
   engine: null as Engine | null,
@@ -84,7 +87,7 @@ Page({
           if (p === 'ARCHIVE') stage.lighter.setLidOpen(false);
         }
         if (p === 'SMOKE' && !this.consumed) this.consumeOnLight();   // 点燃（进入 SMOKE）才扣额度；SMOKE 每场仅进入一次
-        this.setData({ phaseLabel: PHASE_LABEL[p] ?? '', smoking: p === 'SMOKE' });
+        this.setData({ phaseLabel: PHASE_LABEL[p] || '', smoking: p === 'SMOKE' });
       },
       onFinish: (r) => this.archive(r),
     });
@@ -128,8 +131,8 @@ Page({
   onTouchStart(e: any) {
     this.holding = false;   // 上一手势的按住态不得泄漏到新手势（吞手势修复）
     const t0 = e.touches[0];
-    this.samples = [{ x: t0.x ?? t0.clientX, y: t0.y ?? t0.clientY, t: Date.now() }];
-    // 兼容：真机 canvas 触摸事件给 x/y；automator 合成事件给 clientX/clientY
+    this.samples = [{ x: coord(t0.x, t0.clientX), y: coord(t0.y, t0.clientY), t: Date.now() }];
+    // 兼容：真机 canvas 触摸事件给 x/y；automator 合成事件给 clientX/clientY（coord 手写 nullish 兜底，?? 真机不认）
     clearTimeout(this.holdTimer);
     this.holdTimer = setTimeout(() => {          // 按住 200ms 不动 → 吸气开始
       const last = this.samples[this.samples.length - 1];
@@ -137,12 +140,12 @@ Page({
       if (!isStationary(this.samples, 180)) return;
       this.holding = true;
       sfx.inhale();
-      this.director?.onGesture({ kind: 'inhale-start' });
+      if (this.director) this.director.onGesture({ kind: 'inhale-start' });
     }, 200);
   },
   onTouchMove(e: any) {
     const t = e.touches[0];
-    this.samples.push({ x: t.x ?? t.clientX, y: t.y ?? t.clientY, t: Date.now() });
+    this.samples.push({ x: coord(t.x, t.clientX), y: coord(t.y, t.clientY), t: Date.now() });
   },
   onTouchEnd(e: any) {
     clearTimeout(this.holdTimer);
@@ -209,10 +212,10 @@ Page({
     this.destroyed = true;
     clearTimeout(this.holdTimer);
     this.persistLighterWear();   // 中途退出也保留击打/油耗磨损（fire-and-forget）
-    this.engine?.stop();
-    this.stage?.dispose();
+    if (this.engine) this.engine.stop();
+    if (this.stage) this.stage.dispose();
     disposeSharedSpriteTexture();
-    this.engine?.dispose();
+    if (this.engine) this.engine.dispose();
     unloadSfx();   // 释放音效池（雨声循环已由 sfx.phase('ARCHIVE') 停止，此处兜底销毁全部上下文）
   },
 });

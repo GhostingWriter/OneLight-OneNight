@@ -20,7 +20,8 @@ export class LighterMesh {
     this.group.scale.setScalar(0.9);
     this.wheel = this.group.getObjectByName('wheel');
     this.lid = this.group.getObjectByName('lid');
-    this.wickAnchor = this.group.getObjectByName('wick') ?? this.group.getObjectByName('chimney');
+    // 火焰锚点：wick 优先、chimney 兜底（Object3D 恒真值，|| 语义与 ?? 等价且真机安全）
+    this.wickAnchor = this.group.getObjectByName('wick') || this.group.getObjectByName('chimney');
   }
 
   /** 搓轮手势：每次击打调用，轮子快转 240° 衰减 */

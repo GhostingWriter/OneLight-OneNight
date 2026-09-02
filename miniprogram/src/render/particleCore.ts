@@ -7,9 +7,17 @@ import { makeSoftSpriteTexture, makeSmokePuffTexture } from './textures';
 let sharedTex: THREE.Texture | null = null;
 let sharedPuffTex: THREE.Texture | null = null;
 
-/** 烟团贴图（絮状结构）：模块级懒共享，sideStream/exhale 共用同一实例 */
+/** 柔光软点贴图（径向渐变）：模块级懒共享（同款显式 if 懒初始化，理由见上） */
+export function getSoftSpriteTexture(): THREE.Texture {
+  if (!sharedTex) sharedTex = makeSoftSpriteTexture();
+  return sharedTex;
+}
+
+/** 烟团贴图（絮状结构）：模块级懒共享，sideStream/exhale 共用同一实例。
+ *  懒初始化用显式 if 而非 ??=/||=（ES2020/21 语法，IDE 产物不降级，真机 SyntaxError） */
 export function getSmokePuffTexture(): THREE.Texture {
-  return (sharedPuffTex ||= makeSmokePuffTexture());
+  if (!sharedPuffTex) sharedPuffTex = makeSmokePuffTexture();
+  return sharedPuffTex;
 }
 
 export interface ParticleSystemConfig {
@@ -94,7 +102,7 @@ export class ParticleSystem {
         uTurb: { value: cfg.turbulence }, uGravity: { value: cfg.gravity },
         uScaleStart: { value: cfg.scaleStart }, uScaleEnd: { value: cfg.scaleEnd },
         uSizeFactor: { value: 300 }, // 透视点尺寸因子；预期经 setSizeFactor(canvas.height*0.5) 校准
-        uTex: { value: cfg.tex ?? (sharedTex ||= makeSoftSpriteTexture()) },
+        uTex: { value: cfg.tex || getSoftSpriteTexture() },
         uColorA: { value: new THREE.Color(cfg.colorA) },
         uColorB: { value: new THREE.Color(cfg.colorB) },
         uOpacity: { value: cfg.opacity },
@@ -139,8 +147,8 @@ export class ParticleSystem {
 
 /** 页面彻底卸载时释放共享柔光贴图与烟团贴图 */
 export function disposeSharedSpriteTexture() {
-  sharedTex?.dispose();
+  if (sharedTex) sharedTex.dispose();
   sharedTex = null;
-  sharedPuffTex?.dispose();
+  if (sharedPuffTex) sharedPuffTex.dispose();
   sharedPuffTex = null;
 }

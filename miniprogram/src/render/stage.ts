@@ -61,7 +61,7 @@ export class RitualStage {
    *  由引擎侧统一回收——本类不持有其所有权，不越权释放。 */
   dispose() {
     this.fx.dispose();
-    this.envTex?.dispose();   // r133 scene.environment 走内部 PMREM 且监听源纹理 dispose，此处连带释放 PMREM RT
+    if (this.envTex) this.envTex.dispose();   // r133 scene.environment 走内部 PMREM 且监听源纹理 dispose，此处连带释放 PMREM RT（envTex 判空赋值后恒可用）
     this.envTex = null;
   }
 

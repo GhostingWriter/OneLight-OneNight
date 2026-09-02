@@ -8,6 +8,9 @@ Component({
       await store.mutate((d) => ({ ...d, ageConfirmed: true }));
       this.triggerEvent('confirmed');
     },
-    refuse() { wx.exitMiniProgram?.(); },
+    refuse() {
+      // 可选链 ?. 是 ES2020 语法，IDE 编译产物不降级，真机 JS 引擎报 SyntaxError —— 全项目禁用（下同）
+      if (wx.exitMiniProgram) wx.exitMiniProgram();
+    },
   },
 });

@@ -69,7 +69,7 @@ export class Director {
         if (g.kind === 'inhale-end') { this.cig = inhaleEnd(this.cig); this.inhaling = false; }
         if (g.kind === 'flick') this.doFlick();
         if (g.kind === 'exhale') { /* 吐烟方向由页面取 dx/dy 交给 FX */ }
-        if (g.kind === 'strike' || (g.kind === 'exhale' && (g.dy ?? 0) > 120)) this.enter('STUB');
+        if (g.kind === 'strike' || (g.kind === 'exhale' && (g.dy === undefined ? 0 : g.dy) > 120)) this.enter('STUB');   // ?? 真机不支持，手写兜底
         break;
       case 'STUB':
         if (g.kind === 'inhale-start') {
