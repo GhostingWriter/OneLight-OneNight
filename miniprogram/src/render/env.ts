@@ -18,7 +18,7 @@ export function makeEnvTexture(): THREE.Texture {
   glow.addColorStop(0, 'rgba(255,162,88,0)');
   glow.addColorStop(0.5, 'rgba(255,170,96,0.95)');
   glow.addColorStop(1, 'rgba(255,162,88,0)');
-  ctx.fillStyle = glow; ctx.fillRect(0, 70, 256, 22);
+  ctx.fillStyle = glow; ctx.fillRect(0, 70, ENV_W, 22);
   const tex = new THREE.CanvasTexture(c as any);
   tex.mapping = THREE.EquirectangularReflectionMapping;
   return tex;

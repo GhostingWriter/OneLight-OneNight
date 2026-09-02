@@ -1,6 +1,6 @@
 // 仪式舞台：深夜车内 —— 仪表盘暖橙主光 + 车窗冷蓝补光 + 雨夜深色底
 // P0 程序化 equirect 环境贴图（P1 接 HDR），双色光辅助；场景参数来自 catalog.SCENES
-// env fallback 梯位（截图验收用）：①scene.environment（现行）→②逐材质 mat.envMap=envTex →③PMREMGenerator.fromEquirectangular →④提高 keyLight 至 45 + 金属 emissive 微光
+// env fallback 梯位（截图验收用）：①scene.environment（现行）→②逐材质 mat.envMap=envTex →③PMREMGenerator.fromEquirectangular →④keyLight ×1.5 + 金属 emissive 微光
 import * as THREE from 'three-platformize';
 import { CigaretteMesh } from './cigaretteMesh';
 import { LighterMesh } from './lighterMesh';
