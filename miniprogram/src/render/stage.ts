@@ -31,14 +31,17 @@ export class RitualStage {
     scene.add(this.keyLight, this.emberLight, rim);
 
     this.cig = new CigaretteMesh(cigSpec);
-    this.cig.group.position.set(0, 0.35, 3.1);
+    // 取景：烟整根入画居中（原点在滤嘴底端、向上长 1.0；d≈2.9 处半高≈1.08，
+    // 顶 y=0.65 留出 HUD 顶部空间，底 -0.35 安全入画）
+    this.cig.group.position.set(0, -0.35, 3.1);
     scene.add(this.cig.group);
 
     this.lighter = new LighterMesh(lighterSpec);
-    // 取景（相机 (0,0,6) fov42，d≈2.6 处半宽 0.46-0.58）：工作部件（轮/火口）必须入画
+    // 配角比例：打火机按类型缩放（bluebox 全高 1.08 / brass 全高 1.92），右下切入、底缘允许出画
+    this.lighter.group.scale.setScalar(lighterSpec.kind === 'kerosene' ? 0.40 : 0.55);
     const lighterPos = lighterSpec.kind === 'kerosene'
-      ? new THREE.Vector3(-0.10, -0.75, 3.3)  // 黄铜信使高约 1.92：烟囱/轮工作端入画
-      : new THREE.Vector3(0.24, -0.45, 3.4);   // 蓝盒矮（1.1）：整体入画，居右下
+      ? new THREE.Vector3(-0.14, -0.80, 3.3)   // 黄铜（×0.40≈0.77 高）：烟囱/轮工作端在画面左下
+      : new THREE.Vector3(0.45, -0.72, 3.3);   // 蓝盒（×0.55≈0.59 高）：整体入画，居右下
     this.lighter.group.position.copy(lighterPos);
     this.lighter.group.rotation.y = -0.5;   // 略侧对镜头，露出轮/火口工作面
     scene.add(this.lighter.group);

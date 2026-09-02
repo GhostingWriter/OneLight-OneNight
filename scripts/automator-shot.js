@@ -35,8 +35,19 @@ function argToStr(a) {
   if (gate) {
     const btn = await gate.$('button');
     if (btn) {
-      await btn.tap();
-      console.log('[2] 已点击「我已满 18 岁，继续」');
+      try {
+        await btn.tap();
+        console.log('[2] 已点击「我已满 18 岁，继续」');
+      } catch (e) {
+        // 自定义组件内 button 的合成 tap 在部分工具版本会抛对象异常：降级为存储写入
+        console.log('[2] btn.tap() 异常，降级存储写入:', e && (e.message || JSON.stringify(e)));
+        await miniProgram.evaluate(() => {
+          const d = wx.getStorageSync('jiegehuo_save') || {};
+          d.ageConfirmed = true;
+          wx.setStorageSync('jiegehuo_save', d);
+        });
+        await page.setData({ ageConfirmed: true, canStart: true });
+      }
       await sleep(1200);
     } else {
       console.log('[2] age-gate 内未找到 button，改用等效存储写入（与确认按钮同为 ageConfirmed=true）');
