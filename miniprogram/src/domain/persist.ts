@@ -35,9 +35,12 @@ export function defaultSave(now = Date.now()): SaveData {
 }
 
 export class GameStore {
-  private cache: SaveData | null = null;
-  private chain: Promise<unknown> = Promise.resolve();
-  constructor(private adapter: StorageAdapter) {}
+  private cache: SaveData | null;   // 类字段初始化器是 ES2022 语法，IDE 产物不降级，真机 SyntaxError——一律入构造函数
+  private chain: Promise<unknown>;
+  constructor(private adapter: StorageAdapter) {
+    this.cache = null;
+    this.chain = Promise.resolve();
+  }
 
   async load(): Promise<SaveData> {
     if (this.cache) return this.cache;

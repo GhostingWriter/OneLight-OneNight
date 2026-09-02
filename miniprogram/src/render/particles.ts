@@ -15,6 +15,7 @@ export class RitualFX {
   ash: ParticleSystem;          // 烟灰碎屑
 
   constructor() {
+    this.flameAcc = 0;   // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
     this.sideStream = new ParticleSystem({
       max: 300, blending: THREE.NormalBlending,
       colorA: 0xc9ccd4, colorB: 0x565a63, opacity: 0.34,
@@ -117,5 +118,5 @@ export class RitualFX {
 
   dispose() { for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.dispose(); }
 
-  private flameAcc = 0;
+  private flameAcc: number;
 }

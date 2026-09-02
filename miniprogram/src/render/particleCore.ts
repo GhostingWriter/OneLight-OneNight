@@ -74,12 +74,14 @@ export class ParticleSystem {
   private cfg: ParticleSystemConfig;
   private geo: THREE.BufferGeometry;
   private mat: THREE.ShaderMaterial;
-  private cursor = 0;
+  private cursor: number;   // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
+  private time: number;
   private attrs: { pos: Float32Array; vel: Float32Array; birth: Float32Array;
                    life: Float32Array; size: Float32Array; seed: Float32Array };
-  private time = 0;
 
   constructor(cfg: ParticleSystemConfig) {
+    this.cursor = 0;   // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
+    this.time = 0;
     this.cfg = cfg;
     const n = cfg.max;
     this.attrs = {

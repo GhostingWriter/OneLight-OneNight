@@ -11,12 +11,14 @@ import { makeEnvTexture } from './env';
 export class RitualStage {
   private keyLight: THREE.PointLight;
   private emberLight: THREE.PointLight;   // 随燃锥明暗的火光
-  private envTex: THREE.Texture | null = null;
+  private envTex: THREE.Texture | null;   // 字段初始化器入构造函数（ES2022 类字段真机不支持）
   cig: CigaretteMesh;
   lighter: LighterMesh;
-  fx = new RitualFX();
+  fx: RitualFX;
 
   constructor(scene: THREE.Scene, cigSpec: CigSpec, lighterSpec: LighterSpec) {
+    this.envTex = null;
+    this.fx = new RitualFX();
     scene.background = new THREE.Color(0x0a0908);
     scene.fog = new THREE.Fog(0x0a0908, 7, 16);
 

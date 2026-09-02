@@ -9,19 +9,24 @@ import { CigState } from '../domain/cigarette';
 import { makeCorkTexture, makeCrackedAshTexture, makeFlakeTexture, makePaperTexture, makeAshCapTexture, makeCharTexture, makeGlowGradientTexture } from './textures';
 
 export class CigaretteMesh {
-  group = new THREE.Group();
+  group: THREE.Group;                     // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
   private emberMat: THREE.MeshStandardMaterial;
-  private paperGroup = new THREE.Group();   // 锚点在底部（滤嘴端）
+  private paperGroup: THREE.Group;        // 锚点在底部（滤嘴端）
   private paper: THREE.Mesh;
-  private headGroup = new THREE.Group();    // 燃烧头四层（flakeRing/charBand/glowBand/ashCap），按 phase 整体显隐
-  private flakeRing: THREE.Mesh;            // ① 剥落层：撕纸锯齿边缘
-  private charBand: THREE.Mesh;             // ② 红黑未燃尽层：阴燃暗红
-  private glowBand: THREE.Mesh;             // ③ 火光层：炽亮橙红（emberMat 呼吸）
-  private ashCap: THREE.Mesh;               // ④ 龟裂烟灰帽（点燃后随 headGroup 常显）
-  private ashRings: THREE.Mesh[] = [];
-  private tipScratch = new THREE.Vector3(); // emberTipWorld 复用，避免每帧 GC
+  private headGroup: THREE.Group;         // 燃烧头四层（flakeRing/charBand/glowBand/ashCap），按 phase 整体显隐
+  private flakeRing: THREE.Mesh;          // ① 剥落层：撕纸锯齿边缘
+  private charBand: THREE.Mesh;           // ② 红黑未燃尽层：阴燃暗红
+  private glowBand: THREE.Mesh;           // ③ 火光层：炽亮橙红（emberMat 呼吸）
+  private ashCap: THREE.Mesh;             // ④ 薄灰壳（点燃后随 headGroup 常显）
+  private ashRings: THREE.Mesh[];
+  private tipScratch: THREE.Vector3;      // emberTipWorld 复用，避免每帧 GC
 
   constructor(spec: CigSpec) {
+    this.group = new THREE.Group();
+    this.paperGroup = new THREE.Group();
+    this.headGroup = new THREE.Group();
+    this.ashRings = [];
+    this.tipScratch = new THREE.Vector3();
     const paperLen = 0.72, filterLen = 0.28;
     // ① 滤嘴：水松纸贴图自带 tint（spec.filterColor），不再叠 color
     const filterMat = new THREE.MeshStandardMaterial({ map: makeCorkTexture(spec.filterColor), roughness: 0.9 });

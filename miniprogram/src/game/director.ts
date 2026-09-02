@@ -17,15 +17,21 @@ export interface DirectorDeps {
 }
 
 export class Director {
-  phase: StagePhase = 'PICK';
-  cig: CigState = initialCig;
+  phase: StagePhase;       // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
+  cig: CigState;
   lighter: LighterState;
-  lighterLit = false;      // 打火机火苗是否在燃
-  inhaling = false;
-  private startTs = 0;
-  private lighterLitSince = 0;
+  lighterLit: boolean;     // 打火机火苗是否在燃
+  inhaling: boolean;
+  private startTs: number;
+  private lighterLitSince: number;
 
   constructor(private deps: DirectorDeps) {
+    this.phase = 'PICK';
+    this.cig = initialCig;
+    this.lighterLit = false;
+    this.inhaling = false;
+    this.startTs = 0;
+    this.lighterLitSince = 0;
     this.lighter = deps.initialLighter;
     this.enter('PICK');
   }

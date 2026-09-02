@@ -8,14 +8,18 @@ export class LighterMesh {
   group: THREE.Group;
   private wheel: THREE.Object3D | undefined;
   private lid: THREE.Object3D | undefined;
-  private strikeAnim = 0;   // 搓轮旋转剩余动画量
+  private strikeAnim: number;   // 搓轮旋转剩余动画量
   // wheelWorld/wickWorld 每帧调用，复用同一 scratch 避免 GC（同 CigaretteMesh.tipScratch 模式）
   // 返回引用会被后续调用改写——调用方不得持有
-  private wScratch = new THREE.Vector3();
+  private wScratch: THREE.Vector3;
   private wickAnchor: THREE.Object3D | undefined; // wick/chimney 火焰锚点构造期一次解析（免每帧 getObjectByName 树遍历）
-  private anchorWarned = false; // 锚点缺失只告警一次（fallback 每帧调用，不刷屏）
+  private anchorWarned: boolean; // 锚点缺失只告警一次（fallback 每帧调用，不刷屏）
 
   constructor(spec: LighterSpec) {
+    // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
+    this.strikeAnim = 0;
+    this.wScratch = new THREE.Vector3();
+    this.anchorWarned = false;
     this.group = spec.id === 'brass' ? createBrassCourier() : createBluebox();
     this.group.scale.setScalar(0.9);
     this.wheel = this.group.getObjectByName('wheel');

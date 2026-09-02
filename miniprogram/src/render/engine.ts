@@ -11,13 +11,16 @@ export async function acquireWebglCanvas(component: any, selector: string): Prom
 
 export class Engine {
   renderer: THREE.WebGLRenderer;
-  scene = new THREE.Scene();
+  scene: THREE.Scene;            // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
   camera: THREE.PerspectiveCamera;
   private canvas: any;
-  private lastT = Date.now();
-  private running = false;
+  private lastT: number;
+  private running: boolean;
 
   constructor(canvas: any, logicalWidth?: number, logicalHeight?: number) {
+    this.scene = new THREE.Scene();
+    this.lastT = Date.now();
+    this.running = false;
     // wx 无 window 全局；three-platformize 的动画助手/RAF 取自 THREE.$window（官方做法是
     // THREE.PLATFORM.set(new WechatPlatform(canvas))，此处仅注入我们实际用到的 RAF 面）
     const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
