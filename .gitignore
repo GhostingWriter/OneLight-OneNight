@@ -5,3 +5,7 @@ dist/
 .DS_Store
 .mimosa/
 project.private.config.json
+# DevTools 偶发生成的页面脚手架（TS 工程以 .ts 为源，.js 是 IDE 产物）
+miniprogram/pages/**/*.js
+miniprogram/components/**/*.js
+miniprogram/app.js
