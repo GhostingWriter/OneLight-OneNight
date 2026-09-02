@@ -14,3 +14,31 @@ export function makeSoftSpriteTexture(): THREE.Texture {
   const tex = new THREE.CanvasTexture(c as any);
   return tex;
 }
+
+// 水松纸（滤嘴包纸）：tint 底 + 细密微孔点纹；repeat 横向 3 圈
+export function makeCorkTexture(tint: string): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = tint; ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 0.18;
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+    ctx.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  return t;
+}
+
+// 卷烟纸：纸白 + 极淡横向罗纹（纸底色从 0xE8DFC8 微调向冷白 0xEDE7DA：白桥滤嘴 #e8d9b8
+// 与原纸色色相几乎重合，暖橙 keyLight 下会糊成一段，冷白拉开色相——keyLight 本身不动）
+export function makePaperTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#EDE7DA'; ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 0.10;
+  for (let y = 0; y < 64; y += 3) { ctx.fillStyle = '#000'; ctx.fillRect(0, y, 64, 1); }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 6);
+  return t;
+}
