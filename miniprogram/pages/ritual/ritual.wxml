@@ -2,9 +2,25 @@
   <canvas type="webgl" id="gl" class="gl"
     bindtouchstart="onTouchStart" bindtouchmove="onTouchMove"
     bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
-  <view class="hud">
+
+  <view class="vignette"></view>
+
+  <view class="hud-top">
+    <view class="brand serif">借个火 · 深夜车内</view>
+    <view class="phase serif">{{phaseLabel}}</view>
+    <view class="scene-copy">{{metaText}}</view>
+  </view>
+
+  <view class="warn-vertical">吸 烟 有 害 健 康 · 虚 拟 演 绎</view>
+
+  <view class="status" wx:if="{{smoking}}">
+    <view class="bar"><view class="bar-fill" style="width:{{burnPct}}%"></view></view>
+    <view class="status-row">
+      <text>燃烧 {{burnPct}}%</text><text>第 {{puffs}} 口</text><text>烟灰 {{ashPct}}%</text>
+    </view>
+  </view>
+
+  <view class="hud-bottom">
     <view class="hint">{{hint}}</view>
-    <view class="meta">{{metaText}}</view>
-    <view class="health-warn">吸烟有害健康 · 虚拟演绎</view>
   </view>
 </view>

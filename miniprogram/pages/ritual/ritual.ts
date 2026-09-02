@@ -11,8 +11,13 @@ import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
 import { newLighter } from '../../src/domain/lighter';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
 
+// 阶段 → HUD 衬线大字（电影化层）
+const PHASE_LABEL: Record<string, string> = {
+  PICK: '备火', STRIKE: '搓火', LIGHT: '点烟', SMOKE: '吸一口', STUB: '掐灭', ARCHIVE: '熄灯',
+};
+
 Page({
-  data: { hint: '', metaText: '' },
+  data: { hint: '', metaText: '', phaseLabel: '', smoking: false, burnPct: 0, puffs: 0, ashPct: 0 },
   engine: null as Engine | null,
   stage: null as RitualStage | null,
   director: null as Director | null,
@@ -25,6 +30,7 @@ Page({
   cigSpec: null as any,
   holdTimer: null as any,
   holding: false,
+  hudAcc: 0,
 
   async onLoad(query: any) {
     const save = await ensureSettled();
@@ -78,6 +84,7 @@ Page({
           if (p === 'ARCHIVE') stage.lighter.setLidOpen(false);
         }
         if (p === 'SMOKE' && !this.consumed) this.consumeOnLight();   // 点燃（进入 SMOKE）才扣额度；SMOKE 每场仅进入一次
+        this.setData({ phaseLabel: PHASE_LABEL[p] ?? '', smoking: p === 'SMOKE' });
       },
       onFinish: (r) => this.archive(r),
     });
@@ -94,6 +101,18 @@ Page({
       }
       const glow = (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') ? (director.inhaling ? 1.4 : 0.5) : 0;
       stage.update(dt, t, glow);
+
+      // HUD 燃烧状态节流同步（0.5s 一次，严禁每帧 setData）
+      this.hudAcc += dt;
+      if (this.hudAcc >= 0.5) {
+        this.hudAcc = 0;
+        const cig = director.cig;
+        this.setData({
+          burnPct: Math.min(100, Math.round(cig.burn * 100)),
+          puffs: cig.puffs,
+          ashPct: Math.min(100, Math.round((cig.ashSegments / (cigSpec.ashSegments || 1)) * 100)),
+        });
+      }
     });
   },
 
