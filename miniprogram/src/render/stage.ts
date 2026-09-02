@@ -37,7 +37,7 @@ export class RitualStage {
     this.lighter = new LighterMesh(lighterSpec);
     // 取景（相机 (0,0,6) fov42，d≈2.6 处半宽 0.46-0.58）：工作部件（轮/火口）必须入画
     const lighterPos = lighterSpec.kind === 'kerosene'
-      ? new THREE.Vector3(-0.12, -0.85, 3.4)  // 黄铜信使高约 2.05：工作端在上半，下半允许出画裁切
+      ? new THREE.Vector3(-0.10, -0.75, 3.3)  // 黄铜信使高约 1.92：烟囱/轮工作端入画
       : new THREE.Vector3(0.24, -0.45, 3.4);   // 蓝盒矮（1.1）：整体入画，居右下
     this.lighter.group.position.copy(lighterPos);
     this.lighter.group.rotation.y = -0.5;   // 略侧对镜头，露出轮/火口工作面

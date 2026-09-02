@@ -1,54 +1,77 @@
-// 程序化黄铜煤油打火机（风格化写实兜底资产）
-// 结构：body(下半壳) + lid(上盖,绕铰链开合) + chimney(防风罩) + wheel(火石轮) + wick(灯芯)
+// 黄铜信使 v2：圆角黄铜体 + 铰链上盖 + 防风烟囱 + 侧油窗 + 滚花火石轮
+// 风格化写实：grungy 黄铜（roughnessMap 拉丝），非照片级（设计文档 §5.3）
 import * as THREE from 'three-platformize';
+import { roundedBoxGeometry, makeKnurlTexture } from '../geo';
+
+function makeBrushedTexture(): THREE.Texture {   // 黄铜拉丝：横细纹
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#9c9c9c'; ctx.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.18)';
+    ctx.fillRect(0, y, 64, 1);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
 
 export function createBrassCourier(): THREE.Group {
   const g = new THREE.Group();
-  const brass = new THREE.MeshStandardMaterial({ color: 0xb98a3e, metalness: 0.65, roughness: 0.32 });
-  const brassDark = new THREE.MeshStandardMaterial({ color: 0x6e5426, metalness: 0.7, roughness: 0.5 });
+  const brushed = makeBrushedTexture();
+  const brass = new THREE.MeshStandardMaterial({
+    color: 0xB98A3E, metalness: 0.85, roughness: 0.38, roughnessMap: brushed,
+  });
+  const brassDark = new THREE.MeshStandardMaterial({ color: 0x6E5426, metalness: 0.9, roughness: 0.5 });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.32), brass);
-  body.name = 'body';
+  const body = new THREE.Mesh(roundedBoxGeometry(0.96, 1.42, 0.34, 0.09), brass);
+  body.name = 'body'; body.position.y = -0.22;
   g.add(body);
 
-  const lid = new THREE.Group();
-  lid.name = 'lid';
-  const lidShell = new THREE.Mesh(new THREE.BoxGeometry(1, 0.55, 0.32), brass);
-  lidShell.position.y = 0.275;
+  const lid = new THREE.Group(); lid.name = 'lid';
+  const lidShell = new THREE.Mesh(roundedBoxGeometry(0.96, 0.5, 0.34, 0.09), brass);
+  lidShell.position.y = 0.25;
   lid.add(lidShell);
-  lid.position.set(0, 0.75, 0);           // 铰链位于顶部
+  lid.position.set(0, 0.49, 0);
+  // 铰链销：盖背后一根横圆柱（开盖旋转的视觉支点）
+  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 10), brassDark);
+  hinge.rotation.z = Math.PI / 2; hinge.position.set(0, 0.02, -0.19);
+  lid.add(hinge);
   g.add(lid);
 
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.2), brassDark);
-  chimney.name = 'chimney';
-  chimney.position.y = 0.62;
+  const chimney = new THREE.Mesh(   // 防风烟囱：无孔圆筒，孔阵留 P1 贴图方案
+    new THREE.CylinderGeometry(0.17, 0.17, 0.34, 14, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x8A6A2E, metalness: 0.85, roughness: 0.45, side: THREE.DoubleSide })
+  );
+  chimney.name = 'chimney'; chimney.position.set(0, 0.30, 0.02);
   g.add(chimney);
 
   const wick = new THREE.Mesh(
     new THREE.CylinderGeometry(0.035, 0.035, 0.1, 8),
-    new THREE.MeshStandardMaterial({ color: 0xd8cfae, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0xD8CFAE, roughness: 1 })
   );
-  wick.name = 'wick';
-  wick.position.y = 0.80; // 高于防风罩顶(0.77)，灯芯尖端外露约 0.08，兼作火焰锚点
+  wick.name = 'wick'; wick.position.set(0, 0.52, 0.02);
   g.add(wick);
 
-  const wheel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.09, 0.09, 0.08, 16),
-    new THREE.MeshStandardMaterial({ color: 0x4a4a4f, metalness: 0.95, roughness: 0.4 })
+  const fuelWindow = new THREE.Mesh(   // 侧油窗：半透明琥珀，油量可见性 P1 接状态机
+    new THREE.BoxGeometry(0.08, 0.5, 0.02),
+    new THREE.MeshStandardMaterial({ color: 0xC47A2A, transparent: true, opacity: 0.45, roughness: 0.15, metalness: 0 })
   );
-  wheel.rotation.z = Math.PI / 2;
-  wheel.position.set(0.54, 0.5, 0); // 半嵌出 +X 侧面（body x∈[-0.5,0.5]），经典火石轮侧装
-  wheel.name = 'wheel';
+  fuelWindow.position.set(0, -0.25, 0.175);   // 嵌入 body 前面（body z 半深 0.17）
+  g.add(fuelWindow);
 
-  // 击打缺口：轮缘在轮体本地 XZ 面（本地 Y 为轴）→ 置于本地 +X（Rz(π/2) 后即父系顶缘），随 rotation.x 绕轮轴公转可见
+  const wheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.08, 18),
+    new THREE.MeshStandardMaterial({ color: 0x4A4A4F, metalness: 0.95, roughness: 0.4, bumpMap: makeKnurlTexture(), bumpScale: 0.6 })
+  );
+  wheel.rotation.z = Math.PI / 2; wheel.position.set(0.52, -0.1, 0); wheel.name = 'wheel';
+
   const notch = new THREE.Mesh(
     new THREE.BoxGeometry(0.02, 0.095, 0.015),
-    new THREE.MeshStandardMaterial({ color: 0x3a3d44, metalness: 0.9, roughness: 0.5 })
+    new THREE.MeshStandardMaterial({ color: 0x3A3D44, metalness: 0.9, roughness: 0.5 })
   );
-  notch.position.x = 0.0975; // 半径 0.09 + 0.0075：径向跨 0.0875~0.1075 骑在轮缘上；Y 向 0.095 略长于轮厚 0.08 两面外露
-  notch.name = 'notch';
+  notch.position.x = 0.0975; notch.name = 'notch';
   wheel.add(notch);
   g.add(wheel);
-
   return g;
 }
