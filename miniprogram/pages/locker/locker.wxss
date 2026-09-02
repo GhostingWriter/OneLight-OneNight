@@ -1,15 +1,161 @@
+@import "../../src/ui/art.wxss";
+
+/* ---------- 页头 / Tab 栏 ---------- */
 .page { padding: 40rpx; display: flex; flex-direction: column; gap: 18rpx; }
 .head { font-size: 40rpx; font-weight: 700; color: var(--ink-hi); letter-spacing: 4rpx; }
-.sec { color: var(--ink-lo); font-size: 24rpx; margin-top: 20rpx; letter-spacing: 8rpx; }
-.item { position: relative; display: flex; align-items: center; gap: 24rpx; padding-left: 40rpx; overflow: hidden; }
-.spine { position: absolute; left: 0; top: 0; bottom: 0; width: 8rpx; }
-.rarity-common .spine { background: var(--rar-common); }
-.rarity-rare .spine { background: var(--rar-rare); }
-.rarity-epic .spine { background: var(--rar-epic); }
-.item-body { flex: 1; min-width: 0; }
-.name { font-size: 30rpx; color: var(--ink-hi); letter-spacing: 2rpx; }
-.dim { color: var(--ink-lo); font-size: 22rpx; }
-.blurb { color: var(--ink); font-size: 24rpx; margin-top: 8rpx; }
-.meta { color: var(--ink-lo); font-size: 22rpx; margin-top: 8rpx; }
-.col-btns { display: flex; flex-direction: column; gap: 10rpx; }
-.act { font-size: 24rpx; padding: 0 24rpx; line-height: 2.4; }
+.tabs { display: flex; gap: 56rpx; border-bottom: 1rpx solid var(--line); margin-top: 8rpx; }
+.tab {
+  position: relative;
+  padding: 16rpx 6rpx 20rpx;
+  font-size: 30rpx;
+  letter-spacing: 6rpx;
+  color: var(--ink-lo);
+}
+.tab.on { color: var(--gold); font-weight: 700; }
+.tab.on::after {
+  content: '';
+  position: absolute;
+  left: 4rpx;
+  right: 4rpx;
+  bottom: -1rpx;
+  height: 4rpx;
+  border-radius: 2rpx;
+  background: var(--gold);
+  box-shadow: 0 0 12rpx rgba(212, 176, 106, .55);
+}
+
+/* ---------- 两列卡片流 ---------- */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20rpx; margin-top: 4rpx; }
+.p-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 24rpx 20rpx 22rpx;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1rpx solid var(--line);
+  border-top-color: var(--line-hi); /* 上亮下暗：拟物受光 */
+  border-radius: var(--r-m);
+}
+/* spine 思路移到卡顶缘：稀有度色细条 */
+.p-edge { position: absolute; top: 0; left: 0; right: 0; height: 6rpx; }
+.rarity-common .p-edge { background: var(--rar-common); }
+.rarity-rare .p-edge { background: var(--rar-rare); }
+.rarity-epic .p-edge { background: var(--rar-epic); }
+
+/* 左上角「使用中」金底黑字小徽 */
+.p-using {
+  position: absolute;
+  top: 20rpx;
+  left: 16rpx;
+  z-index: 2;
+  background: var(--gold);
+  color: #141210;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+}
+
+/* 道具小舞台 + mini 缩放（transform 整体等比，伪元素细节同步缩小） */
+.p-stage {
+  height: 240rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: var(--r-s);
+  background: radial-gradient(ellipse at 50% 115%, rgba(212, 176, 106, .12), transparent 65%);
+}
+.mini { transform: scale(.7); transform-origin: 50% 100%; }
+.p-stage .art-ltr.mini { transform: scale(.8); } /* 打火机原身偏瘦小，略放大配重 */
+
+/* 卡面信息 */
+.p-info { padding: 18rpx 6rpx 2rpx; }
+.p-name { font-size: 28rpx; color: var(--ink-hi); }
+.p-badge {
+  display: inline-block;
+  margin-top: 10rpx;
+  font-size: 20rpx;
+  color: var(--ink);
+  letter-spacing: 2rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 6rpx;
+  padding: 2rpx 12rpx;
+}
+.p-meta { margin-top: 10rpx; font-size: 22rpx; color: var(--ink-lo); }
+
+/* ---------- 详情弹层：遮罩 + 底部升起大卡 ---------- */
+.mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, .62);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  animation: mask-in .2s ease-out;
+}
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 40rpx 36rpx 60rpx;
+  padding-bottom: calc(60rpx + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border: 1rpx solid var(--line);
+  border-bottom: none;
+  border-top-color: rgba(212, 176, 106, .45); /* 上亮描边 */
+  border-radius: var(--r-l) var(--r-l) 0 0;
+  animation: sheet-up .24s ease-out;
+}
+@keyframes mask-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-up { from { transform: translateY(48rpx); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.sheet-close {
+  position: absolute;
+  top: 24rpx;
+  right: 24rpx;
+  z-index: 2;
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--line);
+  border-radius: 50%;
+  color: var(--ink-lo);
+  font-size: 26rpx;
+  background: rgba(0, 0, 0, .25);
+}
+
+.sheet-stage {
+  height: 280rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: var(--r-s);
+  background: radial-gradient(ellipse at 50% 118%, rgba(212, 176, 106, .16), transparent 62%);
+}
+.sheet-name { margin-top: 24rpx; font-size: 40rpx; font-weight: 700; color: var(--ink-hi); }
+.sheet-tags { margin-top: 12rpx; display: flex; }
+.sheet-tag {
+  font-size: 22rpx;
+  color: var(--gold);
+  letter-spacing: 2rpx;
+  border: 1rpx solid rgba(212, 176, 106, .5);
+  border-radius: 8rpx;
+  padding: 4rpx 16rpx;
+}
+.sheet-blurb { margin-top: 16rpx; font-size: 26rpx; color: var(--ink); line-height: 1.6; }
+
+.sheet-rows { margin-top: 20rpx; border-top: 1rpx solid var(--line); }
+.row { display: flex; justify-content: space-between; padding: 14rpx 0; font-size: 26rpx; }
+.row-l { color: var(--ink-lo); letter-spacing: 2rpx; }
+.row-v { color: var(--ink-hi); }
+
+.sheet-btns { margin-top: 16rpx; display: flex; flex-direction: column; gap: 14rpx; }
+.sheet-btns .act { display: block; width: 100%; margin: 0; font-size: 28rpx; line-height: 2.4; padding: 0 24rpx; }

@@ -5,7 +5,14 @@ import { buyCig, buyLighter, setActive } from '../../src/domain/inventory';
 import { refuel, replaceFlint, newLighter } from '../../src/domain/lighter';
 
 Page({
-  data: { tickets: 0, cigs: [] as any[], lighters: [] as any[] },
+  data: {
+    tickets: 0,
+    cigs: [] as any[],
+    lighters: [] as any[],
+    // R2-C 纯 UI 状态：双 Tab + 详情弹层
+    tab: 'cig' as 'cig' | 'ltr',
+    detail: null as { kind: string; [k: string]: any } | null,
+  },
 
   async onShow() { await this.refresh(); },
 
@@ -88,5 +95,23 @@ Page({
     }));
     wx.showToast({ title: '老板又递来一个', icon: 'none' });
     await this.refresh();
+  },
+
+  // —— R2-C 纯 UI：Tab 切换 + 卡片详情弹层（不含任何业务逻辑） ——
+  switchTab(e: any) {
+    const t = e.currentTarget.dataset.tab as string;
+    if (t === 'cig' || t === 'ltr') this.setData({ tab: t });
+  },
+
+  openDetail(e: any) {
+    const kind = e.currentTarget.dataset.kind as string;
+    const id = e.currentTarget.dataset.id as string;
+    const list = kind === 'ltr' ? this.data.lighters : this.data.cigs;
+    const item = list.find((x) => x.id === id);
+    if (item) this.setData({ detail: { kind: kind, ...item } });
+  },
+
+  closeDetail() {
+    this.setData({ detail: null });
   },
 });
