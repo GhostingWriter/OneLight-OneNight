@@ -57,3 +57,27 @@ export function makePaperTexture(): THREE.Texture {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 6);
   return t;
 }
+
+// 龟裂烟灰：灰底 + 深色裂纹线 + 亮灰斑块，roughness 1 用
+export function makeCrackedAshTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#A8A49A'; ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 0.35;
+  for (let i = 0; i < 30; i++) {   // 亮灰斑块
+    ctx.fillStyle = Math.random() > 0.5 ? '#C9C4B8' : '#8F8B80';
+    ctx.beginPath(); ctx.arc(Math.random() * 64, Math.random() * 64, 1 + Math.random() * 4, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = '#5A564E'; ctx.lineWidth = 1;
+  for (let i = 0; i < 9; i++) {    // 龟裂纹：随机游走折线
+    ctx.beginPath();
+    let x = Math.random() * 64, y = Math.random() * 64;
+    ctx.moveTo(x, y);
+    for (let j = 0; j < 5; j++) { x += (Math.random() - 0.5) * 14; y += (Math.random() - 0.5) * 14; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  return t;
+}
