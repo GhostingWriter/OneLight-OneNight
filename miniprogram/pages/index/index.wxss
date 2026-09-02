@@ -1,24 +1,46 @@
+@import "../../src/ui/art.wxss";
+
 .page { padding: 0 40rpx 60rpx; display: flex; flex-direction: column; gap: 28rpx; min-height: 100vh; box-sizing: border-box; }
 .safe-top { flex: none; }
 .head { margin-top: 24rpx; }
 .title { font-size: 64rpx; font-weight: 700; letter-spacing: 10rpx; color: var(--ink-hi); }
-.subtitle { color: var(--ink-lo); font-size: var(--fs-sub); margin-top: 10rpx; }
+.subtitle { color: var(--ink); font-size: var(--fs-sub); margin-top: 10rpx; }
 .quota { display: flex; align-items: center; justify-content: space-around; padding: 28rpx 16rpx; }
 .q-col { text-align: center; flex: 1; }
 .q-num { font-size: 52rpx; color: var(--gold); font-weight: 700; }
 .q-lab { font-size: var(--fs-micro); color: var(--ink-lo); margin-top: 6rpx; letter-spacing: 2rpx; }
 .q-div { width: 1rpx; height: 48rpx; background: var(--line); }
-.hero { padding: 36rpx 32rpx 40rpx; }
+
+/* hero：道具舞台（左烟盒右打火机） */
+.hero { padding: 32rpx 32rpx 36rpx; }
 .hero-tag { font-size: var(--fs-micro); color: var(--ink-lo); letter-spacing: 4rpx; }
-.cig-stage { display: flex; justify-content: center; align-items: center; height: 220rpx;
-  background: radial-gradient(ellipse at 50% 60%, rgba(255,106,43,.10), transparent 70%); border-radius: var(--r-m); }
-.cig-art { display: flex; align-items: stretch; height: 24rpx; width: 320rpx; transform: rotate(-24deg);
-  filter: drop-shadow(0 10rpx 18rpx rgba(0,0,0,.5)); }
-.cig-filter { width: 96rpx; border-radius: 6rpx 0 0 6rpx; }
-.cig-band { width: 10rpx; background: linear-gradient(180deg, #E8C87A, #B08A3E); }
-.cig-paper { flex: 1; border-radius: 0 6rpx 6rpx 0;
-  background: linear-gradient(90deg, #EFE6D0, #DCD2BA);
-  box-shadow: inset 0 -8rpx 14rpx rgba(0,0,0,.14); }
-.pick-row { display: flex; justify-content: space-between; font-size: 28rpx; color: var(--ink); }
-.main-btn { margin-top: 12rpx; font-size: 34rpx; padding: 28rpx 0; letter-spacing: 8rpx; }
-.links { display: flex; justify-content: space-between; color: var(--ink-lo); font-size: var(--fs-sub); padding: 0 10rpx; }
+.stage {
+  margin-top: 24rpx;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  padding: 92rpx 0 8rpx; /* 顶部给探出的烟支留空间 */
+  border-radius: var(--r-m);
+  background:
+    radial-gradient(ellipse at 50% 110%, rgba(212, 176, 106, .14), transparent 62%),
+    radial-gradient(ellipse at 50% 60%, rgba(255, 106, 43, .08), transparent 70%);
+}
+.stage-slot { display: flex; flex-direction: column; align-items: center; }
+.slot-cap { display: flex; align-items: center; gap: 16rpx; margin-top: 20rpx;
+  font-size: 22rpx; color: var(--ink-lo); letter-spacing: 2rpx; }
+.slot-swap { font-size: 24rpx; padding: 4rpx 8rpx; }
+
+/* CTA：暗夜烟纸卷 + 金边 + 两侧渐变饰线（非 emoji） */
+.main-btn { margin-top: 16rpx; border-radius: 96rpx;
+  background: linear-gradient(180deg, #33291D, #1E1811);
+  border: 2rpx solid var(--gold); color: var(--ink-hi);
+  font-size: 34rpx; letter-spacing: 14rpx; padding: 28rpx 0;
+  box-shadow: 0 0 28rpx rgba(212,176,106,.28), inset 0 2rpx 10rpx rgba(255,255,255,.10); }
+.main-btn::after { border: none; }
+.btn-inner { display: flex; align-items: center; justify-content: center; gap: 22rpx; }
+.btn-line { width: 56rpx; height: 1rpx; }
+.btn-line-l { background: linear-gradient(90deg, rgba(212,176,106,0), rgba(212,176,106,.9)); }
+.btn-line-r { background: linear-gradient(90deg, rgba(212,176,106,.9), rgba(212,176,106,0)); }
+.btn-text { letter-spacing: 14rpx; margin-right: -14rpx; /* 抵消尾字距保持视觉居中 */ }
+
+.links { display: flex; justify-content: space-between; color: var(--ink); font-size: 26rpx; padding: 0 10rpx; }

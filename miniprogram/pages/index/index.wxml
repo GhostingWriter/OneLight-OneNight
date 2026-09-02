@@ -17,23 +17,37 @@
 
   <view class="hero card">
     <view class="hero-tag">今晚的这根 · {{activeCigName}}</view>
-    <view class="cig-stage">
-      <view class="cig-art">
-        <view class="cig-filter" style="background: {{filterColor}}"></view>
-        <view class="cig-band"></view>
-        <view class="cig-paper"></view>
+    <view class="stage">
+      <view class="stage-slot">
+        <view class="art-pack art-pack-{{activeCigId}}">
+          <view class="art-stick" style="--flt: {{filterColor}}">
+            <view class="art-stick-paper"></view>
+            <view class="art-stick-filter"></view>
+          </view>
+          <view class="art-name">{{activeCigName}}</view>
+        </view>
+        <view class="slot-cap"><text>烟支</text><text class="slot-swap gold" bindtap="goLocker">换 ›</text></view>
+      </view>
+      <view class="stage-slot">
+        <view class="art-ltr art-ltr-{{activeLighterId}}">
+          <view class="art-ltr-name">{{activeLighterName}}</view>
+        </view>
+        <view class="slot-cap"><text>取火</text><text class="slot-swap gold" bindtap="goLocker">换 ›</text></view>
       </view>
     </view>
-    <view class="pick-row"><text>取火 · {{activeLighterName}}</text><text class="gold" bindtap="goLocker">换 ›</text></view>
   </view>
 
   <button class="btn-primary main-btn" bindtap="startRitual" disabled="{{!canStart}}">
-    {{canStart ? '点上这一根' : dayUsed ? '今天的额度用完了' : '这支烟抽完了，去仓库'}}
+    <view class="btn-inner">
+      <view class="btn-line btn-line-l"></view>
+      <text class="btn-text">{{canStart ? '点上这一根' : dayUsed ? '今天的额度用完了' : '这支烟抽完了，去仓库'}}</text>
+      <view class="btn-line btn-line-r"></view>
+    </view>
   </button>
 
   <view class="links">
-    <text bindtap="goAshtray">烟灰缸（{{buttCount}}）</text>
-    <text bindtap="toggleSound">{{soundOn ? '🔊 音效开' : '🔇 音效关'}}</text>
+    <text bindtap="goAshtray">◦ 烟灰缸（{{buttCount}}）</text>
+    <text bindtap="toggleSound">◦ {{soundOn ? '音效开' : '音效关'}}</text>
   </view>
 
   <view class="health-warn">吸烟有害健康 · 本产品为虚拟演绎 · 18+</view>

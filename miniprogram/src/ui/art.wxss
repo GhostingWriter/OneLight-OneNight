@@ -1,0 +1,260 @@
+/* ============================================================
+   art.wxss —— 道具拟物图鉴库（R2-B）
+   类名契约（前缀 .art-，R2-C 仓库页/图鉴页复用）：
+     .art-pack               盒基础 176×248rpx（顶部锡纸内衬带 ::after + 盒口深缝）
+     .art-pack-baiqiao       白桥：米色盒身 + 烫金细线 + 红桥徽记（横线+圆拱）
+     .art-pack-yehang        夜航：藏青盒身 + 银色细线 + 白星徽记（菱形 rotate45）
+     .art-pack-yuanshan      远山：墨绿盒身 + 金色细线 + 金山徽记（css 三角）
+     .art-stick              探出的烟（absolute top:-70rpx，滤嘴色走内联 --flt）
+     .art-name               盒名文字（颜色由所在盒身变体决定）
+     .art-ltr                打火机基础 150×210rpx
+     .art-ltr-brass          黄铜信使：Zippo 风分缝线 + 铰链凸块 + 方盖小矩形
+     .art-ltr-bluebox        蓝盒一次性：蓝塑细长身 + 白顶帽 + 金属打火头
+     .art-ltr-name           打火机竖排刻字
+   仅 CSS，禁 emoji，颜色不裸引页面私有值（金/墨色与 tokens 同源）。
+   ============================================================ */
+
+/* ---------- 盒基础 ---------- */
+.art-pack {
+  position: relative;
+  width: 176rpx;
+  height: 248rpx;
+  border-radius: 10rpx;
+  box-shadow:
+    0 20rpx 32rpx rgba(0, 0, 0, .55),
+    inset 0 2rpx 4rpx rgba(255, 255, 255, .30),
+    inset -8rpx 0 16rpx rgba(0, 0, 0, .14);
+}
+/* 顶部 34rpx 锡纸内衬浅色带 + 盒口深缝（深色缝线即盒口） */
+.art-pack::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 34rpx;
+  border-radius: 10rpx 10rpx 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .50), rgba(255, 255, 255, .10));
+  border-bottom: 3rpx solid rgba(0, 0, 0, .38);
+  box-sizing: border-box;
+}
+
+/* ---------- 探出的烟（下段 40% 滤嘴走 --flt，上段 60% 纸白） ---------- */
+.art-stick {
+  position: absolute;
+  top: -70rpx;
+  left: 96rpx;
+  width: 30rpx;
+  height: 104rpx;
+  transform: rotate(10deg);
+  transform-origin: 50% 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6rpx;
+  overflow: hidden;
+  box-shadow: 0 6rpx 12rpx rgba(0, 0, 0, .40);
+}
+.art-stick-paper {
+  flex: 6;
+  background: linear-gradient(90deg, #F7F0DE, #D8CEB4);
+  box-shadow: inset 0 -4rpx 8rpx rgba(0, 0, 0, .10);
+}
+.art-stick-filter {
+  flex: 4;
+  background: var(--flt, #E8D9B8);
+  border-top: 4rpx solid #C9A45C; /* 滤嘴金箍 */
+}
+
+/* ---------- 盒名 ---------- */
+.art-name {
+  position: absolute;
+  left: 16rpx;
+  right: 16rpx;
+  top: 206rpx; /* 落在下部腰封带内 */
+  text-align: center;
+  font-size: 22rpx;
+  font-weight: 700;
+  letter-spacing: 6rpx;
+}
+
+/* ---------- 白桥：米色纸盒 ---------- */
+.art-pack-baiqiao {
+  background-color: #D9CDB2;
+  background-image:
+    linear-gradient(90deg, #A8823C, #E3C283, #A8823C),
+    linear-gradient(180deg, rgba(120, 90, 40, .20), rgba(120, 90, 40, .06)),
+    linear-gradient(180deg, #F2EAD8, #D9CDB2);
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-size: 128rpx 3rpx, 100% 62rpx, 100% 100%;
+  background-position: center 48rpx, 0 100%, 0 0;
+}
+/* 红桥徽记：css 圆拱 + 底部横线（桥面） */
+.art-pack-baiqiao::before {
+  content: '';
+  position: absolute;
+  top: 94rpx;
+  left: 50%;
+  width: 52rpx;
+  height: 28rpx;
+  margin-left: -26rpx;
+  border: 4rpx solid #B23A2E;
+  border-radius: 26rpx 26rpx 0 0;
+  box-sizing: border-box;
+}
+.art-pack-baiqiao .art-name { color: #4A3420; }
+
+/* ---------- 夜航：藏青盒 ---------- */
+.art-pack-yehang {
+  background-color: #141A2C;
+  background-image:
+    linear-gradient(90deg, #7E89A8, #D8DEEA, #7E89A8),
+    linear-gradient(180deg, rgba(216, 222, 234, .16), rgba(216, 222, 234, .05)),
+    linear-gradient(180deg, #232C42, #141A2C);
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-size: 128rpx 3rpx, 100% 62rpx, 100% 100%;
+  background-position: center 48rpx, 0 100%, 0 0;
+}
+/* 白星徽记：css 菱形 */
+.art-pack-yehang::before {
+  content: '';
+  position: absolute;
+  top: 96rpx;
+  left: 50%;
+  width: 20rpx;
+  height: 20rpx;
+  margin-left: -10rpx;
+  background: #EDF1FA;
+  transform: rotate(45deg);
+  box-shadow: 0 0 14rpx rgba(216, 222, 234, .90);
+}
+.art-pack-yehang .art-name { color: #D8DEEA; }
+
+/* ---------- 远山：墨绿盒 ---------- */
+.art-pack-yuanshan {
+  background-color: #122018;
+  background-image:
+    linear-gradient(90deg, #9A7B3C, #D4B06A, #9A7B3C),
+    linear-gradient(180deg, rgba(212, 176, 106, .22), rgba(212, 176, 106, .06)),
+    linear-gradient(180deg, #22392C, #122018);
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-size: 128rpx 3rpx, 100% 62rpx, 100% 100%;
+  background-position: center 48rpx, 0 100%, 0 0;
+}
+/* 金山徽记：css 三角 */
+.art-pack-yuanshan::before {
+  content: '';
+  position: absolute;
+  top: 94rpx;
+  left: 50%;
+  margin-left: -18rpx;
+  width: 0;
+  height: 0;
+  border-left: 18rpx solid transparent;
+  border-right: 18rpx solid transparent;
+  border-bottom: 26rpx solid #D4B06A;
+}
+.art-pack-yuanshan .art-name { color: #D4B06A; }
+
+/* ---------- 打火机基础 ---------- */
+.art-ltr {
+  position: relative;
+  width: 150rpx;
+  height: 210rpx;
+  border-radius: 14rpx;
+}
+
+/* 黄铜信使（Zippo 风）：分缝线在 28% 处 + 铰链凸块 + 方盖小矩形 + 右侧高光 */
+.art-ltr-brass {
+  background-image: linear-gradient(100deg, #E2BE74, #8A6A2E);
+  box-shadow:
+    0 18rpx 28rpx rgba(0, 0, 0, .55),
+    inset 0 2rpx 4rpx rgba(255, 245, 220, .55),
+    inset 8rpx 0 14rpx rgba(60, 40, 10, .28),
+    inset -10rpx 0 18rpx rgba(255, 240, 200, .30);
+}
+.art-ltr-brass::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 58rpx; /* ≈28% 上盖 */
+  border-radius: 14rpx 14rpx 2rpx 2rpx;
+  background-image:
+    linear-gradient(90deg, transparent 46rpx, rgba(96, 70, 26, .55) 46rpx, rgba(96, 70, 26, .55) 104rpx, transparent 104rpx),
+    linear-gradient(100deg, #EFCF8E, #B08A45);
+  background-repeat: no-repeat, no-repeat;
+  background-size: 150rpx 38rpx, 100% 100%;
+  background-position: center 11rpx, 0 0;
+  border-bottom: 3rpx solid rgba(58, 40, 14, .70); /* Zippo 分缝线 */
+  box-shadow: 0 4rpx 8rpx rgba(40, 26, 8, .35);
+  box-sizing: border-box;
+}
+.art-ltr-brass::after {
+  content: '';
+  position: absolute;
+  top: 52rpx;
+  left: 50%;
+  width: 36rpx;
+  height: 12rpx;
+  margin-left: -18rpx;
+  border-radius: 4rpx;
+  background: linear-gradient(180deg, #8A6A2E, #5E4620); /* 铰链凸块 */
+  box-shadow: 0 1rpx 2rpx rgba(40, 26, 8, .60);
+}
+
+/* 蓝盒一次性：细长蓝塑身 + 白顶帽 + 金属打火头 */
+.art-ltr-bluebox {
+  width: 130rpx; /* 细长 */
+  background-image: linear-gradient(100deg, #3F7DE0, #1B3F96);
+  box-shadow:
+    0 18rpx 28rpx rgba(0, 0, 0, .55),
+    inset 0 2rpx 4rpx rgba(255, 255, 255, .40),
+    inset -8rpx 0 16rpx rgba(255, 255, 255, .18);
+}
+.art-ltr-bluebox::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 46rpx;
+  border-radius: 14rpx 14rpx 2rpx 2rpx;
+  background: linear-gradient(180deg, #F5F7FA, #C6CDD8);
+  border-bottom: 3rpx solid rgba(12, 24, 48, .55);
+  box-sizing: border-box;
+}
+.art-ltr-bluebox::after {
+  content: '';
+  position: absolute;
+  top: -14rpx;
+  left: 50%;
+  width: 48rpx;
+  height: 20rpx;
+  margin-left: -24rpx;
+  border-radius: 8rpx 8rpx 0 0;
+  background: linear-gradient(180deg, #E2E6EC, #9AA1AC); /* 金属打火头 */
+  box-shadow: 0 2rpx 4rpx rgba(0, 0, 0, .35);
+}
+
+/* ---------- 打火机竖排刻字（窄容器逐字换行成竖排） ---------- */
+.art-ltr-name {
+  position: absolute;
+  top: 64rpx;
+  left: 20rpx;
+  width: 34rpx;
+  max-height: 138rpx;
+  overflow: hidden;
+  font-size: 20rpx;
+  line-height: 24rpx;
+  letter-spacing: 2rpx;
+  word-break: break-all;
+  text-align: center;
+}
+.art-ltr-brass .art-ltr-name {
+  color: rgba(72, 50, 18, .92);
+  text-shadow: 0 1rpx 1rpx rgba(255, 236, 190, .55); /* 阴刻感 */
+}
+.art-ltr-bluebox .art-ltr-name {
+  color: rgba(255, 255, 255, .95);
+}

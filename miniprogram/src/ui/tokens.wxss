@@ -5,7 +5,7 @@ page {
   --line: #2E2A24;        --line-hi: rgba(255,255,255,.06);
   --gold: #D4B06A;        --fire: #FF6A2B;       --ember: #FF3A00;
   --smoke: #8B92A3;       --paper: #E8DFC8;      --warn: #B03A2E;
-  --ink-hi: #F0E6D2;      --ink: #C9C2B4;        --ink-lo: #8A857A;
+  --ink-hi: #F0E6D2;      --ink: #C9C2B4;        --ink-lo: #A39C8E;
   /* 稀有度 */
   --rar-common: #4A4640; --rar-rare: #5A6A8A; --rar-epic: #D4B06A;
   /* 字阶 rpx */

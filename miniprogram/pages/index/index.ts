@@ -9,7 +9,7 @@ Page({
     activeCigName: '', activeLighterName: '', canStart: true, dayUsed: false,
     soundOn: true, openingCopy: SCENES[0].openingCopy,
     ageConfirmed: true, // 默认 true 避免首帧闪弹；onShow 读档后若为 false 再弹门槛
-    statusBarH: 20, filterColor: '#e8d9b8', activeCigId: 'baiqiao',
+    statusBarH: 20, filterColor: '#e8d9b8', activeCigId: 'baiqiao', activeLighterId: 'bluebox',
   },
 
   async onShow() {
@@ -29,6 +29,7 @@ Page({
       activeCigName: activeSpec.name,
       activeCigId: activeSpec.id,
       filterColor: activeSpec.filterColor,
+      activeLighterId: d.inventory.activeLighterId,
       activeLighterName: lighterById(d.inventory.activeLighterId).name + (lighterDead ? '（没火了）' : ''),
       soundOn: d.settings.soundOn,
       canStart: !d.quota.dayUsed && stockOk && d.ageConfirmed,
