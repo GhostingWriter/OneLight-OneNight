@@ -1,10 +1,12 @@
 // 仪式舞台：深夜车内 —— 仪表盘暖橙主光 + 车窗冷蓝补光 + 雨夜深色底
-// P0 无环境贴图（P1 接 HDR），用双色光营造；场景参数来自 catalog.SCENES
+// P0 程序化 equirect 环境贴图（P1 接 HDR），双色光辅助；场景参数来自 catalog.SCENES
+// env fallback 梯位（截图验收用）：①scene.environment（现行）→②逐材质 mat.envMap=envTex →③PMREMGenerator.fromEquirectangular →④提高 keyLight 至 45 + 金属 emissive 微光
 import * as THREE from 'three-platformize';
 import { CigaretteMesh } from './cigaretteMesh';
 import { LighterMesh } from './lighterMesh';
 import { RitualFX } from './particles';
 import { CigSpec, LighterSpec } from '../domain/types';
+import { makeEnvTexture } from './env';
 
 export class RitualStage {
   private keyLight: THREE.PointLight;
@@ -14,17 +16,20 @@ export class RitualStage {
   fx = new RitualFX();
 
   constructor(scene: THREE.Scene, cigSpec: CigSpec, lighterSpec: LighterSpec) {
-    scene.background = new THREE.Color(0x0d0b09);
-    scene.fog = new THREE.Fog(0x0d0b09, 6, 16);
+    scene.background = new THREE.Color(0x0a0908);
+    scene.fog = new THREE.Fog(0x0a0908, 7, 16);
 
-    scene.add(new THREE.HemisphereLight(0x3a3f52, 0x14100c, 0.55));  // 车窗冷蓝顶光
-    this.keyLight = new THREE.PointLight(0xffa258, 24, 18);          // 仪表盘暖橙
+    scene.environment = makeEnvTexture();   // 金属反光来源；WebGL1 equirect 直采样
+    scene.add(new THREE.HemisphereLight(0x3a3f52, 0x14100c, 0.35));  // 车窗冷蓝顶光
+    this.keyLight = new THREE.PointLight(0xffa258, 30, 18);          // 仪表盘暖橙
     this.keyLight.position.set(2.2, -1.4, 2.5);
     this.emberLight = new THREE.PointLight(0xff5a1f, 0, 6);          // 烟头火光
-    scene.add(this.keyLight, this.emberLight);
+    const rim = new THREE.DirectionalLight(0x6a86c8, 1.2);   // 冷蓝轮廓光（后上）
+    rim.position.set(-1.5, 3, -2.5);
+    scene.add(this.keyLight, this.emberLight, rim);
 
     this.cig = new CigaretteMesh(cigSpec);
-    this.cig.group.position.set(-0.4, -0.2, 3.2);
+    this.cig.group.position.set(0, 0.35, 3.1);
     scene.add(this.cig.group);
 
     this.lighter = new LighterMesh(lighterSpec);
@@ -33,6 +38,7 @@ export class RitualStage {
       ? new THREE.Vector3(-0.12, -0.85, 3.4)  // 黄铜信使高约 2.05：工作端在上半，下半允许出画裁切
       : new THREE.Vector3(0.24, -0.45, 3.4);   // 蓝盒矮（1.1）：整体入画，居右下
     this.lighter.group.position.copy(lighterPos);
+    this.lighter.group.rotation.y = -0.5;   // 略侧对镜头，露出轮/火口工作面
     scene.add(this.lighter.group);
 
     this.fx.addTo(scene);
