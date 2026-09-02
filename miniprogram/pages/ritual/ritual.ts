@@ -52,6 +52,17 @@ Page({
     this.setData({ metaText: SCENES[0].openingCopy });
   },
 
+  /** 阶段切换副作用：音效/开合盖/扣费/HUD 标签（从 onPhase 回调抽出便于诊断） */
+  onPhase(p: string, stage: RitualStage, lighterSpec: any) {
+    sfx.phase(p);
+    if (lighterSpec.kind === 'kerosene') {
+      if (p === 'STRIKE') { stage.lighter.setLidOpen(true); sfx.lighterOpen(); }   // 开盖一声叮
+      if (p === 'ARCHIVE') stage.lighter.setLidOpen(false);
+    }
+    if (p === 'SMOKE' && !this.consumed) this.consumeOnLight();   // 点燃（进入 SMOKE）才扣额度；SMOKE 每场仅进入一次
+    this.setData({ phaseLabel: PHASE_LABEL[p] || '', smoking: p === 'SMOKE' });
+  },
+
   async onReady() {
     if (!this.allowed || this.director) return;
     preloadSfx();
@@ -72,26 +83,23 @@ Page({
       return;
     }
     if (this.destroyed) return;
-    const engine = new Engine(canvas);
-    const stage = new RitualStage(engine.scene, cigSpec, lighterSpec);
-    stage.fx.setSizeFactor(canvas.height * 0.5);
-    this.engine = engine; this.stage = stage;
-
-    const director = new Director({
-      cigSpec, lighterSpec, initialLighter,
-      onHint: (text) => this.setData({ hint: text }),
-      onPhase: (p) => {
-        sfx.phase(p);
-        if (lighterSpec.kind === 'kerosene') {
-          if (p === 'STRIKE') { stage.lighter.setLidOpen(true); sfx.lighterOpen(); }   // 开盖一声叮
-          if (p === 'ARCHIVE') stage.lighter.setLidOpen(false);
-        }
-        if (p === 'SMOKE' && !this.consumed) this.consumeOnLight();   // 点燃（进入 SMOKE）才扣额度；SMOKE 每场仅进入一次
-        this.setData({ phaseLabel: PHASE_LABEL[p] || '', smoking: p === 'SMOKE' });
-      },
-      onFinish: (r) => this.archive(r),
-    });
-    this.director = director;
+    let engine: Engine, stage: RitualStage, director: Director;
+    try {
+      engine = new Engine(canvas);
+      stage = new RitualStage(engine.scene, cigSpec, lighterSpec);
+      stage.fx.setSizeFactor(canvas.height * 0.5);
+      director = new Director({
+        cigSpec, lighterSpec, initialLighter,
+        onHint: (text) => this.setData({ hint: text }),
+        onPhase: (p) => { this.onPhase(p, stage, lighterSpec); },
+        onFinish: (r) => this.archive(r),
+      });
+    } catch (e: any) {
+      // 诊断：Three 初始化异常在此被吞成 {}，显式打 message 定位
+      console.error('ritual init failed:', e && (e.message || String(e)), e && e.stack ? e.stack.split('\n')[1] : '');
+      throw e;
+    }
+    this.engine = engine; this.stage = stage; this.director = director;
 
     engine.start((dt, t) => {
       director.frame(dt);

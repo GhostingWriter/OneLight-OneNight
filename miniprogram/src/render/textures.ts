@@ -89,8 +89,9 @@ export function makeCrackedAshTexture(): THREE.Texture {
   return t;
 }
 
-// 灰帽专用薄灰壳：龟裂灰底 + 底部火光暖渐变 + 顶部按列随机清透明（薄而不规则的"撒灰"边缘，
-// 配合 alphaTest 0.5 使用——不是规则罩子，是薄薄一层灰）。flipY：canvas 顶=圆柱顶缘。
+// 灰帽专用薄灰壳：龟裂灰底 + 底部火光暖渐变 + 顶部粗锯齿（每 3px 一组，比细密版粗疏）
+// + 2 处全高"断点"缺口（整列清透，直接透出下方火光/红黑层——灰不是整圈都有）。
+// 配合 alphaTest 0.5 使用。flipY：canvas 顶=圆柱顶缘。
 export function makeAshCapTexture(): THREE.Texture {
   const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
   const ctx = c.getContext('2d');
@@ -114,13 +115,48 @@ export function makeAshCapTexture(): THREE.Texture {
   warm.addColorStop(0, 'rgba(255,110,20,0.60)');
   warm.addColorStop(1, 'rgba(255,110,20,0)');
   ctx.fillStyle = warm; ctx.fillRect(0, 34, 64, 30);
-  for (let x = 0; x < 64; x++) {   // 顶部薄锯齿：h∈[0, 0.30*64]，比撕纸层浅——薄灰不规则感
-    const h = Math.random() * 0.30 * 64;
-    ctx.clearRect(x, 0, 1, h);
+  for (let x = 0; x < 64; x += 3) {   // 顶部粗锯齿：每 3px 一组、h∈[0, 0.32*64]——粗而不密
+    const h = Math.random() * 0.32 * 64;
+    ctx.clearRect(x, 0, 3, h);
+  }
+  for (let g = 0; g < 2; g++) {       // 断点缺口：整列清透到 72% 高，露下方层
+    const gx = Math.floor(Math.random() * 56);
+    ctx.clearRect(gx, 0, 7 + Math.floor(Math.random() * 4), 46);
   }
   const t = new THREE.CanvasTexture(c as any);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 1);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
   return t;
+}
+
+// 红黑阴燃层贴图：底部干纸棕（与剥落层同色衔接，边界无缝）向上渐入暗红黑
+export function makeCharTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 64, 0, 0);   // canvas 底=圆柱底：底部棕、顶部红黑
+  g.addColorStop(0, '#7A5632');
+  g.addColorStop(0.4, '#3A1A0C');
+  g.addColorStop(1, '#1F0D08');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 0.25;
+  for (let i = 0; i < 24; i++) {   // 炭化斑驳
+    ctx.fillStyle = Math.random() > 0.5 ? '#000' : '#57280F';
+    ctx.fillRect(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1);
+  return t;
+}
+
+// 火光层 emissiveMap：纵向亮度渐变（flipY：canvas 顶=圆柱顶）——顶部最亮、底部最暗
+export function makeGlowGradientTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 4, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, '#FFFFFF');
+  g.addColorStop(0.55, '#9A9A9A');
+  g.addColorStop(1, '#2E2E2E');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 64);
+  return new THREE.CanvasTexture(c as any);
 }
 
 // 剥落层（撕纸边缘）：干纸棕（明显浅于红黑阴燃层，与参考图一致）不透明底 + 顶部按列随机清透明——
