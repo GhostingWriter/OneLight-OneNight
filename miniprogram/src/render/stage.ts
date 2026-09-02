@@ -11,6 +11,7 @@ import { makeEnvTexture } from './env';
 export class RitualStage {
   private keyLight: THREE.PointLight;
   private emberLight: THREE.PointLight;   // 随燃锥明暗的火光
+  private envTex: THREE.Texture | null = null;
   cig: CigaretteMesh;
   lighter: LighterMesh;
   fx = new RitualFX();
@@ -19,9 +20,10 @@ export class RitualStage {
     scene.background = new THREE.Color(0x0a0908);
     scene.fog = new THREE.Fog(0x0a0908, 7, 16);
 
-    scene.environment = makeEnvTexture();   // 金属反光来源；WebGL1 equirect 直采样
+    this.envTex = makeEnvTexture();
+    scene.environment = this.envTex;   // 金属反光来源；WebGL1 经内部 PMREM 转换（roughness 分级模糊）；老设备缺 half-float RT 时 env 退化，走文件头梯位②③④
     scene.add(new THREE.HemisphereLight(0x3a3f52, 0x14100c, 0.35));  // 车窗冷蓝顶光
-    this.keyLight = new THREE.PointLight(0xffa258, 30, 18);          // 仪表盘暖橙
+    this.keyLight = new THREE.PointLight(0xffa258, 3, 18);           // 仪表盘暖橙（legacy 单位（physicallyCorrectLights=false），1~3 常规区间）
     this.keyLight.position.set(2.2, -1.4, 2.5);
     this.emberLight = new THREE.PointLight(0xff5a1f, 0, 6);          // 烟头火光
     const rim = new THREE.DirectionalLight(0x6a86c8, 1.2);   // 冷蓝轮廓光（后上）
@@ -52,9 +54,13 @@ export class RitualStage {
     this.fx.update();
   }
 
-  /** 释放本舞台拥有的资源（粒子系统）。烟支/打火机网格的 geo/mat 随画布销毁
+  /** 释放本舞台拥有的资源（粒子系统 + env 纹理）。烟支/打火机网格的 geo/mat 随画布销毁
    *  由引擎侧统一回收——本类不持有其所有权，不越权释放。 */
-  dispose() { this.fx.dispose(); }
+  dispose() {
+    this.fx.dispose();
+    this.envTex?.dispose();   // r133 scene.environment 走内部 PMREM 且监听源纹理 dispose，此处连带释放 PMREM RT
+    this.envTex = null;
+  }
 
   /** 吐烟方向：手指滑动向量（屏幕系 x,y → 世界系 x,y，y 翻转） */
   static swipeToDir(dx: number, dy: number): THREE.Vector3 {
