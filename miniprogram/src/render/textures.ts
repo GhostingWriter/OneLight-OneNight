@@ -45,12 +45,11 @@ export function makeSmokePuffTexture(): THREE.Texture {
   return tex;
 }
 
-// 卷烟纸：纸白 + 极淡横向罗纹（纸底色从 0xE8DFC8 微调向冷白 0xEDE7DA：白桥滤嘴 #e8d9b8
-// 与原纸色色相几乎重合，暖橙 keyLight 下会糊成一段，冷白拉开色相——keyLight 本身不动）
+// 卷烟纸：所有烟支统一纯白纸身（差异化留给滤嘴色，用户定调）+ 极淡横向罗纹
 export function makePaperTexture(): THREE.Texture {
   const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#EDE7DA'; ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 64, 64);
   ctx.globalAlpha = 0.10;
   for (let y = 0; y < 64; y += 3) { ctx.fillStyle = '#000'; ctx.fillRect(0, y, 64, 1); }
   const t = new THREE.CanvasTexture(c as any);
@@ -58,18 +57,18 @@ export function makePaperTexture(): THREE.Texture {
   return t;
 }
 
-// 龟裂烟灰：灰底 + 深色裂纹线 + 亮灰斑块，roughness 1 用
+// 龟裂烟灰：亮灰底（暖光下也要读作"灰"而非烟身同色）+ 深色裂纹线 + 亮灰斑块，roughness 1 用
 export function makeCrackedAshTexture(): THREE.Texture {
   const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#A8A49A'; ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#D6D2C8'; ctx.fillRect(0, 0, 64, 64);
   ctx.globalAlpha = 0.35;
   for (let i = 0; i < 30; i++) {   // 亮灰斑块
-    ctx.fillStyle = Math.random() > 0.5 ? '#C9C4B8' : '#8F8B80';
+    ctx.fillStyle = Math.random() > 0.5 ? '#ECE8DE' : '#B4B0A6';
     ctx.beginPath(); ctx.arc(Math.random() * 64, Math.random() * 64, 1 + Math.random() * 4, 0, 6.283); ctx.fill();
   }
   ctx.globalAlpha = 0.55;
-  ctx.strokeStyle = '#5A564E'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#6E6A62'; ctx.lineWidth = 1;
   for (let i = 0; i < 9; i++) {    // 龟裂纹：随机游走折线
     ctx.beginPath();
     let x = Math.random() * 64, y = Math.random() * 64;
@@ -79,5 +78,70 @@ export function makeCrackedAshTexture(): THREE.Texture {
   }
   const t = new THREE.CanvasTexture(c as any);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  // 灰帽下缘被火光烘暖的纵向渐变（flipY：canvas 底=圆柱底）：软分界——火光漫入灰帽、向上渐隐回灰
+  const warm = ctx.createLinearGradient(0, 64, 0, 26);
+  warm.addColorStop(0, 'rgba(255,110,20,0.60)');
+  warm.addColorStop(0.55, 'rgba(255,110,20,0.22)');
+  warm.addColorStop(1, 'rgba(255,110,20,0)');
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = warm; ctx.fillRect(0, 26, 64, 38);
+  t.needsUpdate = true;
+  return t;
+}
+
+// 灰帽专用薄灰壳：龟裂灰底 + 底部火光暖渐变 + 顶部按列随机清透明（薄而不规则的"撒灰"边缘，
+// 配合 alphaTest 0.5 使用——不是规则罩子，是薄薄一层灰）。flipY：canvas 顶=圆柱顶缘。
+export function makeAshCapTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#D6D2C8'; ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 0.35;
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? '#ECE8DE' : '#B4B0A6';
+    ctx.beginPath(); ctx.arc(Math.random() * 64, Math.random() * 64, 1 + Math.random() * 4, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = '#6E6A62'; ctx.lineWidth = 1;
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath();
+    let x = Math.random() * 64, y = 18 + Math.random() * 40;
+    ctx.moveTo(x, y);
+    for (let j = 0; j < 4; j++) { x += (Math.random() - 0.5) * 12; y += (Math.random() - 0.5) * 12; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const warm = ctx.createLinearGradient(0, 64, 0, 34);
+  warm.addColorStop(0, 'rgba(255,110,20,0.60)');
+  warm.addColorStop(1, 'rgba(255,110,20,0)');
+  ctx.fillStyle = warm; ctx.fillRect(0, 34, 64, 30);
+  for (let x = 0; x < 64; x++) {   // 顶部薄锯齿：h∈[0, 0.30*64]，比撕纸层浅——薄灰不规则感
+    const h = Math.random() * 0.30 * 64;
+    ctx.clearRect(x, 0, 1, h);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 1);
+  return t;
+}
+
+// 剥落层（撕纸边缘）：干纸棕（明显浅于红黑阴燃层，与参考图一致）不透明底 + 顶部按列随机清透明——
+// alphaTest 0.5 discard 掉透明像素，圆柱上缘呈不规则锯齿撕纸状。CanvasTexture flipY 默认 true：
+// canvas 顶对应圆柱顶缘，锯齿撕在上缘。
+export function makeFlakeTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#7A5632';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 0.3;   // 纤维斑驳
+  for (let i = 0; i < 20; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? '#9A7248' : '#5C3F22';
+    ctx.fillRect(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 4, 1 + Math.random() * 2);
+  }
+  ctx.globalAlpha = 1;
+  for (let x = 0; x < 64; x++) {   // 每 x 列自顶向下随机清除 h∈[0, 0.45*64]，形成撕纸锯齿
+    const h = Math.random() * 0.45 * 64;
+    ctx.clearRect(x, 0, 1, h);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 1);
   return t;
 }
