@@ -5,7 +5,7 @@
 import * as THREE from 'three-platformize';
 import { Engine } from './engine';
 import { roundedBoxGeometry } from './geo';
-import { makeCorkTexture } from './textures';
+import { makeCorkTexture, makePaperTexture } from './textures';
 import { makeEnvTexture } from './env';
 import { CigSpec } from '../domain/types';
 
@@ -18,10 +18,12 @@ const PACK_SKIN: Record<string, PackSkin> = {
 };
 function skinOf(id: string): PackSkin { return PACK_SKIN[id] || PACK_SKIN.baiqiao; }
 
-// 盒面印刷贴图：底色渐变 + 烫金箔线 + 徽记 + 腰封盒名 + 透明纸斜高光（256×286 对应前脸比例）
+// 盒面印刷贴图：底色渐变 + 烫金箔线 + 徽记 + 腰封盒名 + 透明纸斜高光
+// 512×572 高清版（坐标系仍按 256×286 画，ctx.scale 放大），对应前脸比例
 function makePackFaceTexture(spec: CigSpec, skin: PackSkin): THREE.Texture {
-  const c = wx.createOffscreenCanvas({ type: '2d', width: 256, height: 286 } as any);
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 512, height: 572 } as any);
   const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
   const g = ctx.createLinearGradient(0, 0, 0, 286);
   g.addColorStop(0, skin.body);
   g.addColorStop(1, skin.body);
@@ -30,8 +32,16 @@ function makePackFaceTexture(spec: CigSpec, skin: PackSkin): THREE.Texture {
   ctx.fillStyle = 'rgba(0,0,0,0.10)'; ctx.fillRect(0, 240, 256, 46);       // 下部沉暗
   ctx.fillStyle = skin.band; ctx.fillRect(30, 20, 196, 3);                 // 盖缝下烫金箔线
   drawEmblem(ctx, skin, 128, 102);
+  drawSubPrint(ctx, spec.id, skin, 128, 158);                              // 徽记下小字排印
   ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(0, 212, 256, 74);       // 腰封带
   drawSpacedName(ctx, spec.name, skin.nameColor, 128, 252);
+  // 纸纹颗粒：印刷在纸上的细点噪（高倍放大时的"内容细节"）
+  ctx.globalAlpha = 0.05;
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+    ctx.fillRect(Math.random() * 256, Math.random() * 286, 1, 1);
+  }
+  ctx.globalAlpha = 1;
   const sheen = ctx.createLinearGradient(0, 0, 256, 286);                  // 透明纸斜高光
   sheen.addColorStop(0.42, 'rgba(255,255,255,0)');
   sheen.addColorStop(0.5, 'rgba(255,255,255,0.10)');
@@ -96,6 +106,20 @@ function drawSpacedName(ctx: any, name: string, color: string, cx: number, cy: n
   }
 }
 
+// 徽记下的小字排印：拼音 + 两侧短饰线（虚构品牌的印刷细节）
+function drawSubPrint(ctx: any, id: string, skin: PackSkin, cx: number, cy: number) {
+  const pinyin: Record<string, string> = { baiqiao: 'BAI QIAO', yehang: 'YE HANG', yuanshan: 'YUAN SHAN' };
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillStyle = skin.nameColor;
+  ctx.globalAlpha = 0.85;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillText(pinyin[id] || 'BAI QIAO', cx, cy);
+  ctx.globalAlpha = 1;
+  ctx.fillRect(cx - 52, cy + 14, 40, 2);   // 两侧短饰线
+  ctx.fillRect(cx + 12, cy + 14, 40, 2);
+}
+
 export function acquireCanvas(page: any, selector: string): Promise<{ node: any; width: number; height: number }> {
   return new Promise((resolve, reject) => {
     wx.createSelectorQuery().in(page)
@@ -131,7 +155,9 @@ export class PackStage {
   private envTex: THREE.Texture;
   private faceTex: THREE.Texture | null;
   private corkTex: THREE.Texture | null;
+  private paperTex: THREE.Texture | null;
   private shadowTex: THREE.Texture | null;
+  private maxAniso: number;
   private specId: string;
 
   constructor(canvasNode: any, width: number, height: number, spec: CigSpec) {
@@ -141,15 +167,24 @@ export class PackStage {
     this.sizeH = height;
     this.faceTex = null;
     this.corkTex = null;
+    this.paperTex = null;
     this.shadowTex = null;
+    this.maxAniso = 1;
     this.specId = '';
     this.engine = new Engine(canvasNode, width, height, 3);   // 小画布 DPR 上探 3：道具特写不吃糊
     // 透明画布：显式清成全透明黑（wx webgl 上下文对 alpha 属性支持不稳，必须显式压 clearAlpha）
     this.engine.renderer.setClearColor(0x000000, 0);
     // sRGB 输出管线：贴图标 sRGB、颜色转线性，出口编码回 sRGB——亮部不再线性发白发灰
     this.engine.renderer.outputEncoding = (THREE as any).sRGBEncoding;
+    // ACES 胶片色调映射：高光柔和过渡、暗部更有层次（精致感的对比来源）
+    this.engine.renderer.toneMapping = (THREE as any).ACESFilmicToneMapping;
+    this.engine.renderer.toneMappingExposure = 1.15;
+    // 斜视角掠射角的贴图清晰度：各向异性过滤拉满
+    this.maxAniso = this.engine.renderer.capabilities.getMaxAnisotropy();
+    // 超采样 SSAA×2：渲染缓冲在 DPR 之上再翻倍，合成器降采样回画布 CSS 尺寸（场景小，GPU 扛得住）
+    this.engine.renderer.setSize(width * 2, height * 2, false);
     // 取景：略俯视看进盒口，视线目标压向盒身（pack 整体居中、盒底与接地晕完整入画不裁边）
-    this.engine.camera.position.set(0, 0.62, 1.5);
+    this.engine.camera.position.set(0, 0.62, 1.28);
     this.engine.camera.lookAt(0, -0.13, 0);
     // 透明场景（无 background）+ 中性冷调光（用户定调：不打暖光）+ 冷调 env 反光
     // 光强压在饱和以下，保住盒身底色的"色"（过曝即读作白盒）
@@ -158,7 +193,7 @@ export class PackStage {
     this.engine.scene.add(new THREE.HemisphereLight(0x9aa4c0, 0x2c2c30, 0.6));
     const key = new THREE.PointLight(0xffffff, 1.0, 10);
     key.position.set(1.4, 1.15, 2.4);
-    const rim = new THREE.DirectionalLight(0x7a92c8, 0.9);
+    const rim = new THREE.DirectionalLight(0x7a92c8, 0.35);   // 轮廓光压低：左侧壁不能被洗亮
     rim.position.set(-1.5, 2.0, -2.0);
     this.engine.scene.add(key, rim);
     this.setSpec(spec);
@@ -171,6 +206,7 @@ export class PackStage {
     while (this.group.children.length) this.group.remove(this.group.children[0]);
     if (this.faceTex) this.faceTex.dispose();
     if (this.corkTex) this.corkTex.dispose();
+    if (this.paperTex) this.paperTex.dispose();
     if (this.shadowTex) this.shadowTex.dispose();
     this.buildPack(spec);
     this.engine.scene.add(this.group);
@@ -181,18 +217,23 @@ export class PackStage {
     const skin = skinOf(spec.id);
     const W = 0.60, D = 0.26, t = 0.032, bodyH = 0.66, lidH = 0.24, r = 0.01;
     this.faceTex = makePackFaceTexture(spec, skin);
-    this.corkTex = makeCorkTexture(spec.filterColor);
+    this.corkTex = makeCorkTexture(spec.filterColor, 128);
+    this.paperTex = makePaperTexture();
     this.faceTex.encoding = (THREE as any).sRGBEncoding;      // canvas 贴图本是 sRGB，标对解码
     this.corkTex.encoding = (THREE as any).sRGBEncoding;
+    this.paperTex.encoding = (THREE as any).sRGBEncoding;
+    this.faceTex.anisotropy = this.maxAniso;                  // 掠射角清晰度
+    this.corkTex.anisotropy = this.maxAniso;
+    this.paperTex.anisotropy = this.maxAniso;
     const bodyCol = new THREE.Color(skin.body).convertSRGBToLinear();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.52, metalness: 0.05, envMapIntensity: 0.75 });
-    const lidMat = new THREE.MeshStandardMaterial({
-      color: bodyCol.clone().lerp(new THREE.Color('#ffffff').convertSRGBToLinear(), 0.06),
-      roughness: 0.52, metalness: 0.05, envMapIntensity: 0.75,
-    });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.52, metalness: 0.05, envMapIntensity: 0.5 });
+    // 盖子与盒身严格同色：此前"提亮 6%"在线性空间里对深色是亮度翻倍，朝上的盖面再叠 env 高光带被洗成灰白
+    const lidMat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.55, metalness: 0.05, envMapIntensity: 0.5 });
     const faceMat = new THREE.MeshStandardMaterial({ map: this.faceTex, roughness: 0.5, metalness: 0.05, envMapIntensity: 0.75 });
+    // 内衬/盖内衬：比盒身亮一档的同色系绿（sRGB 空间提亮后再转线性），保留微弱金属光泽
+    const linerCol = new THREE.Color(skin.body).lerp(new THREE.Color('#ffffff'), 0.18).convertSRGBToLinear();
     const foilMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0xC9CDD6).convertSRGBToLinear(), metalness: 0.85, roughness: 0.32, envMapIntensity: 0.9,
+      color: linerCol, metalness: 0.25, roughness: 0.5, envMapIntensity: 0.4,
     });
 
     // 盒身四壁 + 底（开口硬盒）
@@ -243,8 +284,8 @@ export class PackStage {
     lidR.position.set(W2 / 2 - tw / 2, H2 / 2 - 0.01, D2 / 2);
     const lidTop = new THREE.Mesh(roundedBoxGeometry(W2, tw, D2, 0.005), lidMat);
     lidTop.position.set(0, H2 - tw / 2, D2 / 2);
-    // 盖内锡箔顶衬：后仰打开时从盖口望进去的银箔面
-    const lidFoil = new THREE.Mesh(new THREE.BoxGeometry(W2 - 0.055, 0.008, D2 - 0.055), foilMat);
+    // 盖内顶衬：与盒身同色（用户定调：盖内用盒身色，亮绿只留在盒内衬）
+    const lidFoil = new THREE.Mesh(new THREE.BoxGeometry(W2 - 0.055, 0.008, D2 - 0.055), lidMat);
     lidFoil.position.set(0, H2 - tw - 0.006, D2 / 2);
     lidGroup.add(lidBack, lidFront, lidL, lidR, lidTop, lidFoil);
     // 后仰约 82°（-1.43rad，加大后仍不过水平线）：铰链钉在盒背顶缘不动，盖子从铰链线向后仰开、盖口朝上；
@@ -252,25 +293,41 @@ export class PackStage {
     lidGroup.rotation.x = -1.43;
     this.group.add(lidGroup);
 
-    // 盒内烟支：滤嘴朝上（水松纸贴图吃品牌滤嘴色），中后一支高、前两支低错落
-    const cigGeo = new THREE.CylinderGeometry(0.033, 0.033, 0.36, 16);
+    // 盒内烟支：倒插——滤嘴等长、烟身滤嘴同直径，高低错落靠整根抬升（真烟盒的高低插法）
     const corkMat = new THREE.MeshStandardMaterial({ map: this.corkTex, roughness: 0.88, envMapIntensity: 0.5 });
-    const tops = [
-      { x: 0, z: -0.05, top: 0.20, rx: 0.02, rz: -0.02 },
-      { x: -0.145, z: 0.035, top: 0.145, rx: -0.03, rz: 0.02 },
-      { x: 0.145, z: 0.035, top: 0.14, rx: 0.02, rz: 0.03 },
+    const paperMat = new THREE.MeshStandardMaterial({ map: makePaperTexture(256), roughness: 0.6, envMapIntensity: 0.5 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xC9A24B, metalness: 0.9, roughness: 0.35, envMapIntensity: 0.9 });
+    const FILTER = 0.13, WHITE_TOP = 0.025;
+    const cigs = [
+      { x: 0, z: 0.055, lift: 0.025, rx: 0.02, rz: -0.02 },
+      { x: -0.145, z: 0.035, lift: 0, rx: -0.03, rz: 0.02 },
+      { x: 0.145, z: 0.035, lift: 0, rx: 0.02, rz: 0.03 },
     ];
-    for (let i = 0; i < tops.length; i++) {
-      const cf = tops[i];
-      const cig = new THREE.Mesh(cigGeo, corkMat);
-      cig.position.set(cf.x, cf.top - 0.17, cf.z);
-      cig.rotation.x = cf.rx;
-      cig.rotation.z = cf.rz;
-      this.group.add(cig);
+    for (let i = 0; i < cigs.length; i++) {
+      const cf = cigs[i];
+      const g = new THREE.Group();
+      // 滤嘴柱：等长，从白烟身顶往上
+      const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, FILTER, 16), corkMat);
+      cork.position.y = WHITE_TOP + FILTER / 2;
+      // 接装金圈：骑在滤嘴/烟身交界
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0365, 0.0365, 0.01, 16), bandMat);
+      band.position.y = WHITE_TOP;
+      // 白色烟身：下端没入盒口内（-0.02），上端接金圈，直径与滤嘴一致
+      const whiteH = WHITE_TOP + 0.02;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, whiteH, 16), paperMat);
+      body.position.y = (WHITE_TOP - 0.02) / 2;
+      g.add(body, band, cork);
+      g.position.set(cf.x, cf.lift, cf.z);
+      g.rotation.x = cf.rx;
+      g.rotation.z = cf.rz;
+      this.group.add(g);
     }
 
     // 斜放构图：偏航露侧棱，侧倾走"随手一放"的姿态（待机摆动围绕此基准）
+    // 放大占幅：整体微放大并上移，配合推近的相机让烟盒撑满画幅（盒底不裁边）
     this.group.rotation.set(0, 0.52, -0.10);
+    this.group.scale.setScalar(1.05);
+    this.group.position.y = 0.05;
   }
 
   /** 待机慢摆：基准姿态附近小幅偏航/侧倾呼吸 */
@@ -288,6 +345,7 @@ export class PackStage {
     this.pause();
     if (this.faceTex) this.faceTex.dispose();
     if (this.corkTex) this.corkTex.dispose();
+    if (this.paperTex) this.paperTex.dispose();
     if (this.shadowTex) this.shadowTex.dispose();
     this.envTex.dispose();
     // 仪式页 dispose 后 $window 为 null，此处兜底占位防 renderer.dispose 内部取消帧时炸空引用

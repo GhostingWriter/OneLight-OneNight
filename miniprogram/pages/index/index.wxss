@@ -12,7 +12,7 @@
 .q-div { width: 1rpx; height: 48rpx; background: var(--line); }
 
 /* hero：今晚的这根——烟盒展示柜（左烟盒，右侧独立斜放烟支，互不搭靠） */
-.hero { padding: 32rpx 32rpx 36rpx; }
+.hero { padding: 24rpx 24rpx 28rpx; }
 .hero-tag { font-size: var(--fs-micro); color: var(--ink-lo); letter-spacing: 4rpx; }
 .stage {
   margin-top: 24rpx;
@@ -36,7 +36,7 @@
 .stage-fig { position: relative; }
 .fig-pack { width: 584rpx; height: 332rpx; }
 /* 3D 烟盒画布位（透明画布叠在展示柜光晕上，落地投影在 3D 场景内随盒摆动） */
-.fig-pack3d { width: 500rpx; height: 384rpx; }
+.fig-pack3d { width: 622rpx; height: 520rpx; }
 .pack-gl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .fig-pack3d .fig-shadow { display: none; }
 

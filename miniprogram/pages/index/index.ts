@@ -63,6 +63,19 @@ Page({
 
   onHide() { if (this.packStage) this.packStage.pause(); },
 
+  /** 诊断：读 3D 画布实际渲染分辨率/帧计数（automator callMethod 用） */
+  debugPack3d() {
+    const s = this.packStage;
+    if (!s) return null;
+    const dom: any = s.engine.renderer.domElement;
+    return {
+      cssW: s.sizeW, cssH: s.sizeH,
+      bufW: dom.width, bufH: dom.height,
+      dpr: s.engine.renderer.getPixelRatio(),
+      frames: s.frames,
+    };
+  },
+
   onUnload() {
     if (this.packStage) { this.packStage.dispose(); this.packStage = null; }
   },

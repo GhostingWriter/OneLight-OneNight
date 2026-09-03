@@ -16,14 +16,26 @@ export function makeSoftSpriteTexture(): THREE.Texture {
 }
 
 // 水松纸（滤嘴包纸）：tint 底 + 细密微孔点纹；repeat 横向 3 圈
-export function makeCorkTexture(tint: string): THREE.Texture {
-  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+// size 可传 128 换高清版（首页道具特写用），仪式页默认 64 不变
+export function makeCorkTexture(tint: string, size?: number): THREE.Texture {
+  const s = size || 64;
+  const c = wx.createOffscreenCanvas({ type: '2d', width: s, height: s } as any);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = tint; ctx.fillRect(0, 0, 64, 64);
-  ctx.globalAlpha = 0.18;
-  for (let i = 0; i < 260; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
-    ctx.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
+  if (s > 64) {
+    ctx.scale(s / 64, s / 64);   // 高清版按原 64 坐标系绘制，斑点密度×(s/64)²
+    ctx.fillStyle = tint; ctx.fillRect(0, 0, 64, 64);
+    ctx.globalAlpha = 0.18;
+    for (let i = 0; i < 260 * (s / 64) * (s / 64); i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+      ctx.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
+    }
+  } else {
+    ctx.fillStyle = tint; ctx.fillRect(0, 0, 64, 64);
+    ctx.globalAlpha = 0.18;
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+      ctx.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
+    }
   }
   const t = new THREE.CanvasTexture(c as any);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
@@ -46,11 +58,14 @@ export function makeSmokePuffTexture(): THREE.Texture {
 }
 
 // 卷烟纸：所有烟支统一纯白纸身（差异化留给滤嘴色，用户定调）+ 极淡横向罗纹
-export function makePaperTexture(): THREE.Texture {
-  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+// size 可传 256 换高清版（首页道具特写用），仪式页默认 64 不变
+export function makePaperTexture(size?: number): THREE.Texture {
+  const s = size || 64;
+  const c = wx.createOffscreenCanvas({ type: '2d', width: s, height: s } as any);
   const ctx = c.getContext('2d');
+  ctx.scale(s / 64, s / 64);
   ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 64, 64);
-  ctx.globalAlpha = 0.10;
+  ctx.globalAlpha = s > 64 ? 0.06 : 0.10;   // 高清版罗纹更淡：避免小圆柱上出摩尔纹
   for (let y = 0; y < 64; y += 3) { ctx.fillStyle = '#000'; ctx.fillRect(0, y, 64, 1); }
   const t = new THREE.CanvasTexture(c as any);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 6);
