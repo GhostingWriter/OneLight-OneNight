@@ -9,13 +9,12 @@
     ],
     "minified": true,
     "urlCheck": false,
-    "es6": true,
-    "enhance": true,
+    "es6": false,
+    "enhance": false,
     "postcss": false,
     "compileWorklet": false,
     "uglifyFileName": false,
     "uploadWithSourceMap": true,
-    "enhance": false,
     "packNpmManually": false,
     "packNpmRelationList": [],
     "minifyWXSS": true,
@@ -33,14 +32,38 @@
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": "miniprogram_npm/three-platformize/examples" },
-      { "type": "folder", "value": "miniprogram_npm/three-platformize/tools" },
-      { "type": "folder", "value": "miniprogram_npm/three-platformize/extensions" },
-      { "type": "folder", "value": "miniprogram_npm/three-platformize/src" },
-      { "type": "glob", "value": "miniprogram_npm/three-platformize/**/*.md" },
-      { "type": "file", "value": "miniprogram_npm/three-platformize/pnpm-lock.yaml" },
-      { "type": "file", "value": "miniprogram_npm/three-platformize/build/three.module.js" },
-      { "type": "file", "value": "miniprogram_npm/three-platformize/build/three.min.js" }
+      {
+        "type": "folder",
+        "value": "miniprogram_npm/three-platformize/examples"
+      },
+      {
+        "type": "folder",
+        "value": "miniprogram_npm/three-platformize/tools"
+      },
+      {
+        "type": "folder",
+        "value": "miniprogram_npm/three-platformize/extensions"
+      },
+      {
+        "type": "folder",
+        "value": "miniprogram_npm/three-platformize/src"
+      },
+      {
+        "type": "glob",
+        "value": "miniprogram_npm/three-platformize/**/*.md"
+      },
+      {
+        "type": "file",
+        "value": "miniprogram_npm/three-platformize/pnpm-lock.yaml"
+      },
+      {
+        "type": "file",
+        "value": "miniprogram_npm/three-platformize/build/three.module.js"
+      },
+      {
+        "type": "file",
+        "value": "miniprogram_npm/three-platformize/build/three.min.js"
+      }
     ],
     "include": []
   },

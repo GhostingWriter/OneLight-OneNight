@@ -11,24 +11,73 @@
 .q-lab { font-size: var(--fs-micro); color: var(--ink-lo); margin-top: 6rpx; letter-spacing: 2rpx; }
 .q-div { width: 1rpx; height: 48rpx; background: var(--line); }
 
-/* hero：道具舞台（左烟盒右打火机） */
+/* hero：今晚的这根——烟盒展示柜（左烟盒，右侧独立斜放烟支，互不搭靠） */
 .hero { padding: 32rpx 32rpx 36rpx; }
 .hero-tag { font-size: var(--fs-micro); color: var(--ink-lo); letter-spacing: 4rpx; }
 .stage {
   margin-top: 24rpx;
   display: flex;
-  justify-content: space-around;
+  justify-content: center;
   align-items: flex-end;
-  padding: 92rpx 0 8rpx; /* 顶部给探出的烟支留空间 */
+  padding: 40rpx 0 14rpx;
   border-radius: var(--r-m);
+  border: 1rpx solid rgba(212, 176, 106, .10); /* 展示柜描边 */
+  box-shadow: inset 0 0 44rpx rgba(0, 0, 0, .32); /* 柜内进深 */
   background:
-    radial-gradient(ellipse at 50% 110%, rgba(212, 176, 106, .14), transparent 62%),
-    radial-gradient(ellipse at 50% 60%, rgba(255, 106, 43, .08), transparent 70%);
+    radial-gradient(ellipse at 26% 112%, rgba(212, 176, 106, .17), transparent 56%),
+    radial-gradient(ellipse at 74% 108%, rgba(255, 138, 61, .09), transparent 58%);
 }
 .stage-slot { display: flex; flex-direction: column; align-items: center; }
-.slot-cap { display: flex; align-items: center; gap: 16rpx; margin-top: 20rpx;
-  font-size: 22rpx; color: var(--ink-lo); letter-spacing: 2rpx; }
+.slot-cap { display: flex; align-items: center; gap: 16rpx; margin-top: 22rpx;
+  font-size: 22rpx; color: var(--ink-lo); letter-spacing: 3rpx; }
 .slot-swap { font-size: 24rpx; padding: 4rpx 8rpx; }
+
+/* 展示位画框：绝对定位舞台，道具落地线 = fig 底边 */
+.stage-fig { position: relative; }
+.fig-pack { width: 584rpx; height: 332rpx; }
+/* 3D 烟盒画布位（透明画布叠在展示柜光晕上，落地投影在 3D 场景内随盒摆动） */
+.fig-pack3d { width: 500rpx; height: 384rpx; }
+.pack-gl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.fig-pack3d .fig-shadow { display: none; }
+
+/* 落地椭圆投影：把道具"压"在地面上 */
+.fig-shadow { position: absolute;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, .58), transparent 70%); }
+.fig-pack .fig-shadow { left: 40rpx; right: 28rpx; bottom: -14rpx; height: 38rpx; }
+
+/* 烟盒放大（transform 等比放大，art.wxss 细节同步缩放） */
+.pack-hero { position: absolute; left: 56rpx; bottom: 0;
+  transform: scale(1.3); transform-origin: 50% 100%; }
+
+/* 烟支独立斜放在烟盒右侧，不搭靠（滤嘴朝左下、烟头扬向右上） */
+.cig-hero { position: absolute; left: 296rpx; bottom: 0;
+  transform: rotate(-22deg); transform-origin: 12% 100%; z-index: 2; }
+
+/* fire：打火机独立展示区（左壁龛舞台 + 中缝金线 + 右铭牌信息） */
+.fire-card { padding: 28rpx; display: flex; align-items: center; gap: 28rpx; }
+.fire-stage {
+  position: relative;
+  flex: none;
+  width: 224rpx;
+  height: 252rpx;
+  border-radius: var(--r-m);
+  border: 1rpx solid rgba(212, 176, 106, .10); /* 壁龛描边 */
+  box-shadow: inset 0 0 36rpx rgba(0, 0, 0, .30); /* 龛内进深 */
+  background:
+    radial-gradient(ellipse at 50% 114%, rgba(255, 138, 61, .13), transparent 62%),
+    radial-gradient(ellipse at 50% 30%, rgba(212, 176, 106, .07), transparent 70%);
+}
+.fire-stage .fig-shadow { left: 26rpx; right: 26rpx; bottom: 6rpx; height: 24rpx;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, .48), transparent 70%); }
+.fire-ltr { position: absolute; left: 50%; bottom: 12rpx;
+  transform: translateX(-50%) scale(1.02); transform-origin: 50% 100%; }
+.fire-div { align-self: stretch; width: 1rpx; margin: 14rpx 0;
+  background: linear-gradient(180deg, transparent, rgba(212, 176, 106, .30) 30%, rgba(212, 176, 106, .30) 70%, transparent); }
+.fire-info { flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
+.fire-label { font-size: 22rpx; color: var(--ink-lo); letter-spacing: 6rpx; }
+.fire-name { margin-top: 14rpx; font-size: 42rpx; font-weight: 700; color: var(--ink-hi); letter-spacing: 4rpx; }
+.fire-swap { margin-top: 26rpx; font-size: 24rpx; color: var(--gold); letter-spacing: 2rpx;
+  border: 1rpx solid rgba(212, 176, 106, .45); border-radius: 999rpx; padding: 8rpx 26rpx; }
 
 /* CTA：暗夜烟纸卷 + 金边 + 两侧渐变饰线（非 emoji） */
 .main-btn { margin-top: 16rpx; border-radius: 96rpx;

@@ -2,6 +2,7 @@
 import { ensureSettled, store } from '../../src/game/context';
 import { preloadSfx, setSoundOn } from '../../src/game/audio';
 import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
+import { PackStage, acquireCanvas } from '../../src/render/packStage';
 
 Page({
   data: {
@@ -10,7 +11,9 @@ Page({
     soundOn: true, openingCopy: SCENES[0].openingCopy,
     ageConfirmed: true, // 默认 true 避免首帧闪弹；onShow 读档后若为 false 再弹门槛
     statusBarH: 20, filterColor: '#e8d9b8', activeCigId: 'baiqiao', activeLighterId: 'bluebox',
+    pack3d: true, // 3D 烟盒舞台；画布/初始化失败降级 CSS 拟物
   },
+  packStage: null as PackStage | null,
 
   async onShow() {
     preloadSfx();
@@ -37,6 +40,31 @@ Page({
       ageConfirmed: d.ageConfirmed,
     });
     setSoundOn(d.settings.soundOn);
+    // 3D 烟盒：换规格同步 + 从 onHide 恢复渲染（start 内有运行守卫，幂等）
+    if (this.packStage) {
+      this.packStage.setSpec(activeSpec);
+      this.packStage.start();
+    }
+  },
+
+  onReady() { this.initPack3d(); },
+
+  async initPack3d() {
+    try {
+      const c = await acquireCanvas(this, '#packgl');
+      if (!this.data.pack3d) return;   // 期间已降级
+      this.packStage = new PackStage(c.node, c.width, c.height, cigById(this.data.activeCigId));
+      this.packStage.start();
+    } catch (e: any) {
+      console.error('pack3d init failed:', e && (e.message || String(e)));
+      this.setData({ pack3d: false }); // 降级 CSS 拟物烟盒
+    }
+  },
+
+  onHide() { if (this.packStage) this.packStage.pause(); },
+
+  onUnload() {
+    if (this.packStage) { this.packStage.dispose(); this.packStage = null; }
   },
 
   async startRitual() {

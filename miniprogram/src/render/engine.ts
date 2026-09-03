@@ -17,14 +17,14 @@ export class Engine {
   private lastT: number;
   private running: boolean;
 
-  constructor(canvas: any, logicalWidth?: number, logicalHeight?: number) {
+  constructor(canvas: any, logicalWidth?: number, logicalHeight?: number, dprCap?: number) {
     this.scene = new THREE.Scene();
     this.lastT = Date.now();
     this.running = false;
     // wx 无 window 全局；three-platformize 的动画助手/RAF 取自 THREE.$window（官方做法是
     // THREE.PLATFORM.set(new WechatPlatform(canvas))，此处仅注入我们实际用到的 RAF 面）
     const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-    const dpr = Math.min(win.pixelRatio, 2);
+    const dpr = Math.min(win.pixelRatio, dprCap || 2);
     const w = logicalWidth || win.windowWidth;
     const h = logicalHeight || win.windowHeight;
     this.canvas = canvas;

@@ -19,21 +19,37 @@
     <view class="hero-tag">今晚的这根 · {{activeCigName}}</view>
     <view class="stage">
       <view class="stage-slot">
-        <view class="art-pack art-pack-{{activeCigId}}">
-          <view class="art-stick" style="--flt: {{filterColor}}">
-            <view class="art-stick-paper"></view>
-            <view class="art-stick-filter"></view>
-          </view>
-          <view class="art-name">{{activeCigName}}</view>
+        <view class="stage-fig {{pack3d ? 'fig-pack3d' : 'fig-pack'}}">
+          <view class="fig-shadow"></view>
+          <canvas wx:if="{{pack3d}}" type="webgl" id="packgl" class="pack-gl"></canvas>
+          <block wx:else>
+            <view class="art-pack art-pack-{{activeCigId}} pack-hero">
+              <view class="art-name">{{activeCigName}}</view>
+            </view>
+            <view class="art-cig cig-hero" style="--flt: {{filterColor}}">
+              <view class="art-cig-filter"></view>
+              <view class="art-cig-band"></view>
+              <view class="art-cig-paper"></view>
+            </view>
+          </block>
         </view>
-        <view class="slot-cap"><text>烟支</text><text class="slot-swap gold" bindtap="goLocker">换 ›</text></view>
+        <view class="slot-cap"><text>烟盒 · 烟支</text><text class="slot-swap gold" bindtap="goLocker">换 ›</text></view>
       </view>
-      <view class="stage-slot">
-        <view class="art-ltr art-ltr-{{activeLighterId}}">
-          <view class="art-ltr-name">{{activeLighterName}}</view>
-        </view>
-        <view class="slot-cap"><text>取火</text><text class="slot-swap gold" bindtap="goLocker">换 ›</text></view>
+    </view>
+  </view>
+
+  <view class="fire-card card">
+    <view class="fire-stage">
+      <view class="fig-shadow"></view>
+      <view class="art-ltr art-ltr-{{activeLighterId}} fire-ltr">
+        <view class="art-ltr-name">{{activeLighterName}}</view>
       </view>
+    </view>
+    <view class="fire-div"></view>
+    <view class="fire-info">
+      <view class="fire-label">取火</view>
+      <view class="fire-name serif">{{activeLighterName}}</view>
+      <view class="fire-swap" bindtap="goLocker">换一只 ›</view>
     </view>
   </view>
 
