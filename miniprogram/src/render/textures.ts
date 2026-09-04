@@ -213,24 +213,6 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
   sky.addColorStop(0.55, '#101B31');
   sky.addColorStop(1, '#0A1224');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  // 对焦外的城市光斑：贴地平线一排（远处路灯），暖橙为主 + 一粒冷白
-  const bokeh: Array<[number, number, number, string, number]> = [
-    [0.16, 0.60, 0.030, '255,150,70', 0.24],
-    [0.34, 0.63, 0.022, '255,170,90', 0.19],
-    [0.52, 0.59, 0.038, '255,140,60', 0.22],
-    [0.71, 0.62, 0.024, '255,160,80', 0.18],
-    [0.88, 0.58, 0.045, '255,145,65', 0.21],
-    [0.63, 0.50, 0.018, '170,195,240', 0.17],
-  ];
-  for (let i = 0; i < bokeh.length; i++) {
-    const b = bokeh[i];
-    const g = ctx.createRadialGradient(b[0] * W, b[1] * H, 0, b[0] * W, b[1] * H, b[2] * W);
-    g.addColorStop(0, 'rgba(' + b[3] + ',' + b[4] + ')');
-    g.addColorStop(0.55, 'rgba(' + b[3] + ',' + b[4] * 0.45 + ')');
-    g.addColorStop(1, 'rgba(' + b[3] + ',0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(b[0] * W, b[1] * H, b[2] * W, 0, 6.283); ctx.fill();
-  }
   // 玻璃雨痕：细竖微斜水路（0.12 alpha：近黑环境里可辨但不抢戏）
   ctx.globalAlpha = 0.12;
   ctx.strokeStyle = '#93ABDB'; ctx.lineWidth = 1;
