@@ -24,8 +24,4 @@
       <text>燃烧 {{burnPct}}%</text><text>第 {{puffs}} 口</text><text>烟灰 {{ashPct}}%</text>
     </view>
   </view>
-
-  <view class="hud-bottom">
-    <view class="hint">{{hint}}</view>
-  </view>
 </view>

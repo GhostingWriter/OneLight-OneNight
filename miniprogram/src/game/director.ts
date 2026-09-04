@@ -3,6 +3,7 @@
 import { CigState, initialCig, light, inhaleStart, inhaleEnd, tick, flick, stubOut } from '../domain/cigarette';
 import { LighterState, strike as strikeLighter } from '../domain/lighter';
 import { CigSpec, LighterSpec } from '../domain/types';
+import { DEV_UNLIMITED_SMOKING } from './ritualEconomy';
 
 export type StagePhase = 'PICK' | 'STRIKE' | 'LIGHT' | 'SMOKE' | 'STUB' | 'ARCHIVE';
 
@@ -90,6 +91,10 @@ export class Director {
   private doStrike() {
     const r = strikeLighter(this.deps.lighterSpec, this.lighter, 0 /* P0 车内 windLevel=0 */, this.deps.rand);
     this.lighter = r.state;
+    // 开发放量：打火机不磨损（油/火石/寿命每次搓火后回满），避免开发期频繁测试耗尽
+    if (DEV_UNLIMITED_SMOKING) {
+      this.lighter = { specId: this.lighter.specId, strikes: this.deps.lighterSpec.maxStrikes, oil: 100, flint: 100, dead: false };
+    }
     if (r.ok) { this.lighterLit = true; this.lighterLitSince = Date.now(); this.enter('LIGHT'); }
     else if (!r.sparked) {
       this.deps.onHint('打火机没火了——回仓库换一个或加点油');   // 油尽/石尽/报废：有别于搓空（可继续重试）

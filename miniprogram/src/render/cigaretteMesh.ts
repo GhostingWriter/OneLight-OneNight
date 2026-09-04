@@ -6,7 +6,7 @@ import * as THREE from 'three-platformize';
 import { CigSpec } from '../domain/types';
 import { CigState } from '../domain/cigarette';
 import { getSoftSpriteTexture } from './particleCore';
-import { makeCharTexture, makeAshTipTexture, makeGlowGradientTexture, makeCrackedAshTexture } from './textures';
+import { makeCharTexture, makeAshTipTexture, makeGlowGradientTexture } from './textures';
 
 export class CigaretteMesh {
   group: THREE.Group;                     // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
@@ -16,14 +16,12 @@ export class CigaretteMesh {
   private headGroup: THREE.Group;         // 燃烧头四层（burnEdge/charBand/glowBand/ashCap），按 phase 整体显隐
   private ashCap: THREE.Mesh;             // 灰帽（光滑顶缘）
   private emberGlow: THREE.Sprite;        // 炭火辉光（billboard 加色，随呼吸脉动）
-  private ashRings: THREE.Mesh[];
   private tipScratch: THREE.Vector3;      // emberTipWorld 复用，避免每帧 GC
 
   constructor(spec: CigSpec) {
     this.group = new THREE.Group();
     this.paperGroup = new THREE.Group();
     this.headGroup = new THREE.Group();
-    this.ashRings = [];
     this.tipScratch = new THREE.Vector3();
     const paperLen = 0.83, filterLen = 0.42;   // 加长版（总长 1.25，比例不变：滤嘴 34%）
     // ① 滤嘴：纯色水松纸（sRGB 色值转线性，出口还原品牌色）——光滑缎面质感，无斑点凹凸
@@ -69,9 +67,10 @@ export class CigaretteMesh {
     );
     this.emberMat.emissiveMap = makeGlowGradientTexture();
 
-    // ④ ashCap：光滑灰帽——平滑灰渐变 + 底部火光暖渗，顶缘平直无锯齿无断口
+    // ④ ashCap：光滑灰帽——平滑灰渐变 + 底部火光暖渗，顶缘平直无锯齿无断口；
+    //    顶缘轻微上收（radiusTop < radiusBottom，反向会外翻成"漏斗"，用户实拍否过）
     this.ashCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0425, 0.0395, 0.014, 32),
+      new THREE.CylinderGeometry(0.039, 0.042, 0.014, 32),
       new THREE.MeshStandardMaterial({ map: makeAshTipTexture(), roughness: 1 }),
     );
 
@@ -93,21 +92,8 @@ export class CigaretteMesh {
     const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, filterLen, 48), filterMat);
     filter.position.y = filterLen / 2;
 
-    // 烟灰环：龟裂烟灰贴图 + 双色 tint——近燃烧界面前 1/3 亮（0xD8D2C4），其余灰深（0xB9B4A8）；
-    // three.js 中 map×color 相乘，龟裂纹保留、两档色差按比例保留（整体略深于纯色，见汇报）
-    const ashLightMat = new THREE.MeshStandardMaterial({ map: makeCrackedAshTexture(), color: 0xD8D2C4, roughness: 1 });
-    const ashDarkMat = new THREE.MeshStandardMaterial({ map: makeCrackedAshTexture(), color: 0xB9B4A8, roughness: 1 });
-    const lightCount = Math.ceil(spec.ashSegments / 3);
-    for (let i = 0; i < spec.ashSegments; i++) {
-      const ring = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.049, 0.049, 0.11, 32),
-        i < lightCount ? ashLightMat : ashDarkMat,
-      );
-      ring.visible = false;
-      ring.rotation.z = (Math.random() - 0.5) * 0.08;
-      this.ashRings.push(ring);
-      this.paperGroup.add(ring);
-    }
+    // 烟灰环已移除（用户定调）：烟身烟灰不做渐生堆积，燃烧全程保持刚点燃时的样子；
+    // 弹灰改为按钮触发"烟灰从顶部抖落"的粒子效果
 
     this.group.add(filter, this.paperGroup);
   }
@@ -146,13 +132,6 @@ export class CigaretteMesh {
 
     // 燃烧头四层整体显隐：只在点燃后（burning/inhaling）可见（unlit/stubbed/burnt 下隐藏）
     this.headGroup.visible = state.phase === 'burning' || state.phase === 'inhaling';
-
-    // 烟灰环从燃烧界面向下堆叠外露；灰环不得沉入滤嘴——环底一旦越过滤嘴顶（y < filterLen）即隐藏
-    this.ashRings.forEach((ring, i) => {
-      const bottomY = filterLen + curLen - 0.055 - i * 0.105 - 0.055; // 环底（环高 0.11 的一半）
-      ring.visible = i < state.ashSegments && remainRatio > 0.03 && bottomY > filterLen;
-      ring.position.y = filterLen + curLen - 0.055 - i * 0.105;
-    });
   }
 
   /** 燃烧界面（纸顶）世界坐标（粒子发射点）。

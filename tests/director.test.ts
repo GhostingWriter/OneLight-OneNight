@@ -1,4 +1,6 @@
 // 导演状态机矩阵：PICK→STRIKE→LIGHT→SMOKE→STUB→ARCHIVE 全链路 + 磨损/随机/3s 超时
+// 测试须关闭开发放量开关，否则打火机磨损语义被绕过、下述断言失真
+jest.mock('../miniprogram/src/game/ritualEconomy', () => ({ DEV_UNLIMITED_SMOKING: false }));
 import { Director, DirectorDeps, StagePhase } from '../miniprogram/src/game/director';
 import { newLighter } from '../miniprogram/src/domain/lighter';
 import { CigSpec, LighterSpec } from '../miniprogram/src/domain/types';

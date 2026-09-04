@@ -28,7 +28,7 @@
       "outputPath": ""
     }
   },
-  "libVersion": "3.0.0",
+  "libVersion": "3.17.2",
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [

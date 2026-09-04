@@ -188,9 +188,9 @@ Page({
       if (before === 'STRIKE' && d.phase === 'STRIKE') st.fx.emitSparks(st.lighter.wheelWorld()); // 打不着也有火星
     }
     if (g.kind === 'flick') {
-      const dropped = d.flickAsh();
-      if (dropped > 0) { st.fx.emitAshFall(st.cig.emberTipWorld(), dropped); sfx.ashFall(); }
-      else d.onGesture(g);
+      const dropped = Math.max(1, d.flickAsh());
+      st.fx.emitAshFall(st.cig.emberTipWorld(), dropped);   // 烟灰从烟顶抖落
+      sfx.ashFall();
     }
     if (g.kind === 'exhale') {
       const lit = d.cig.phase === 'burning' || d.cig.phase === 'inhaling';
@@ -221,12 +221,13 @@ Page({
     d.onGesture({ kind: 'inhale-end' });
   },
 
-  /** 弹灰（轻点） */
+  /** 弹灰（轻点）：烟灰从烟顶抖落 */
   onBtnFlick() {
     const d = this.director, st = this.stage; if (!d || !st) return;
     if (d.phase !== 'SMOKE') return;
-    const dropped = d.flickAsh();
-    if (dropped > 0) { st.fx.emitAshFall(st.cig.emberTipWorld(), dropped); sfx.ashFall(); }
+    const dropped = Math.max(1, d.flickAsh());
+    st.fx.emitAshFall(st.cig.emberTipWorld(), dropped);
+    sfx.ashFall();
   },
 
   /** 吐烟圈（轻点，向上吐） */
