@@ -38,10 +38,10 @@ export class RitualStage {
     this.envTex = makeEnvTexture();   // 暖调环境贴图（金属反光带回微暖；冷调变体 makeEnvTexture(true) 弃用）
     scene.environment = this.envTex;   // 金属反光来源；WebGL1 经内部 PMREM 转换（roughness 分级模糊）；老设备缺 half-float RT 时 env 退化，走文件头梯位②③④
     scene.add(new THREE.HemisphereLight(0x4a4136, 0x161009, 0.4));   // 暖暗环境补光（低强度，只提暗部不抢火光）
-    this.keyLight = new THREE.SpotLight(0xffe4c4, 3.2, 18, 0.75, 0.9, 1);   // 柔和暖白聚光（大半影=软光，参考截图的上柔光渐变）
+    this.keyLight = new THREE.SpotLight(0xffe4c4, 2.6, 18, 0.75, 0.9, 1);   // 柔和暖白聚光（大半影=软光；强度压过曝）
     this.keyTarget = new THREE.Object3D();
     this.keyLight.target = this.keyTarget;
-    this.fillLight = new THREE.PointLight(0xd8c2aa, 0.55, 12);   // 左侧弱补光
+    this.fillLight = new THREE.PointLight(0xd8c2aa, 0.45, 12);   // 左侧弱补光
     this.emberLight = new THREE.PointLight(0xff3a12, 0, 6);          // 烟头火光（偏红高温色）
     this.flameLight = new THREE.PointLight(0xf5501e, 0, 5);          // 火苗瞬态照明（偏红高温色）
     const rim = new THREE.DirectionalLight(0x9a8570, 1.0);   // 暖灰轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）

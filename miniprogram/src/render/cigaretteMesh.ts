@@ -5,6 +5,7 @@
 import * as THREE from 'three-platformize';
 import { CigSpec } from '../domain/types';
 import { CigState } from '../domain/cigarette';
+import { getSoftSpriteTexture } from './particleCore';
 import { makeCharTexture, makeAshTipTexture, makeGlowGradientTexture, makeCrackedAshTexture } from './textures';
 
 export class CigaretteMesh {
@@ -14,6 +15,7 @@ export class CigaretteMesh {
   private paper: THREE.Mesh;
   private headGroup: THREE.Group;         // 燃烧头四层（burnEdge/charBand/glowBand/ashCap），按 phase 整体显隐
   private ashCap: THREE.Mesh;             // 灰帽（光滑顶缘）
+  private emberGlow: THREE.Sprite;        // 炭火辉光（billboard 加色，随呼吸脉动）
   private ashRings: THREE.Mesh[];
   private tipScratch: THREE.Vector3;      // emberTipWorld 复用，避免每帧 GC
 
@@ -49,20 +51,20 @@ export class CigaretteMesh {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0565, 0.0565, 0.03, 48), bandMat);
     band.position.y = filterLen + 0.015;
 
-    // —— 燃烧头四层（自下而上堆叠，总高 0.06；中心 y 由 update() 按 paperTop 定位）——
+    // —— 燃烧头四层（自下而上堆叠，总高 0.064；火光层最宽最亮，保证"看得出在燃烧"）——
     // ① 干纸过渡带（原"撕纸锯齿"层改光滑）：纸顶棕色调，无 alpha 镂空
     const burnEdge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0545, 0.0545, 0.012, 32),
+      new THREE.CylinderGeometry(0.0545, 0.0545, 0.010, 32),
       new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7a5632).convertSRGBToLinear(), roughness: 1 }),
     );
-    // ② 红黑未燃尽层：棕→暗红黑平滑渐变（低 emissive 阴燃）
+    // ② 红黑未燃尽层：棕→暗红黑平滑渐变 + 阴燃自发光（提亮让燃烧段整体读作"烧红"）
     const charBand = new THREE.Mesh(
       new THREE.CylinderGeometry(0.053, 0.053, 0.016, 32),
-      new THREE.MeshStandardMaterial({ map: makeCharTexture(), roughness: 0.9, emissive: 0x3A0E00, emissiveIntensity: 0.35 }),
+      new THREE.MeshStandardMaterial({ map: makeCharTexture(), roughness: 0.9, emissive: 0x3A0E00, emissiveIntensity: 0.7 }),
     );
-    // ③ 火光层 glowBand：炽亮橙红燃烧界面——emissiveMap 纵向亮度渐变（顶亮底暗），呼吸走 emberMat
+    // ③ 火光层 glowBand：炽亮橙红燃烧界面（四层中最宽）——emissiveMap 纵向亮度渐变，呼吸走 emberMat
     const glowBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0515, 0.0515, 0.018, 32),
+      new THREE.CylinderGeometry(0.0515, 0.0515, 0.024, 32),
       this.emberMat,
     );
     this.emberMat.emissiveMap = makeGlowGradientTexture();
@@ -77,6 +79,16 @@ export class CigaretteMesh {
     this.headGroup.visible = false;   // 点燃（burning/inhaling）才整体显示，由 update() 按 phase 切换
     this.paperGroup.add(this.paper, band, this.headGroup);
     this.paperGroup.userData = { paperLen, filterLen, ember: glowBand };
+
+    // 炭火辉光精灵：billboard 加色叠在烟头上（几何太小，纯 emissive 读不出"在燃烧"），
+    // 随呼吸脉动；z 前移出纸面防深度测试裁掉
+    this.emberGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getSoftSpriteTexture(), color: 0xff3c14,
+      blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0,
+    }));
+    this.emberGlow.position.set(0, filterLen + paperLen + 0.048, 0.07);   // 满长初值，update 按 paperTop 校正
+    this.emberGlow.scale.setScalar(0.12);
+    this.headGroup.add(this.emberGlow);
 
     const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, filterLen, 48), filterMat);
     filter.position.y = filterLen / 2;
@@ -109,22 +121,28 @@ export class CigaretteMesh {
     this.paper.scale.y = Math.max(0.02, remainRatio);
     this.paper.position.y = filterLen + curLen / 2;
 
-    // 燃烧头四层自下而上无缝堆叠（高度 0.012 / 0.016 / 0.018 / 0.014，总 0.06）：
-    //   burnEdge 骑在纸顶：          中心 = paperTop + 0.012/2            = paperTop + 0.006
-    //   charBand 底贴 burnEdge 顶：  中心 = paperTop + 0.012 + 0.016/2    = paperTop + 0.020
-    //   glowBand 底贴 charBand 顶：  中心 = paperTop + 0.028 + 0.018/2    = paperTop + 0.037
-    //   ashCap 底贴 glowBand 顶：    中心 = paperTop + 0.046 + 0.014/2    = paperTop + 0.053
+    // 燃烧头四层自下而上无缝堆叠（高度 0.010 / 0.016 / 0.024 / 0.014，总 0.064；火光层最宽）：
+    //   burnEdge 骑在纸顶：          中心 = paperTop + 0.010/2            = paperTop + 0.005
+    //   charBand 底贴 burnEdge 顶：  中心 = paperTop + 0.010 + 0.016/2    = paperTop + 0.018
+    //   glowBand 底贴 charBand 顶：  中心 = paperTop + 0.026 + 0.024/2    = paperTop + 0.038
+    //   ashCap 底贴 glowBand 顶：    中心 = paperTop + 0.050 + 0.014/2    = paperTop + 0.057
     const layers = this.headGroup.children;
-    layers[0].position.y = paperTop + 0.006;
-    layers[1].position.y = paperTop + 0.020;
-    ember.position.y = paperTop + 0.037;   // userData.ember 即 glowBand（火光层）
-    this.ashCap.position.y = paperTop + 0.053;
+    layers[0].position.y = paperTop + 0.005;
+    layers[1].position.y = paperTop + 0.018;
+    ember.position.y = paperTop + 0.038;   // userData.ember 即 glowBand（火光层）
+    this.ashCap.position.y = paperTop + 0.057;
 
-    // ember 呼吸（glowBand 材质）：冷场下火光区加亮——静置 1.0+0.4sin，吸气 3.0+1.0sin（炽亮快速脉动）
+    // ember 呼吸（glowBand 材质）：静置 1.8+0.5sin（静置也读得出燃烧），吸气 3.2+1.0sin（炽亮快速脉动）
     const breathe = inhaling
-      ? 3.0 + 1.0 * Math.sin(tMs / 60)
-      : state.phase === 'burning' || state.phase === 'inhaling' ? 1.0 + 0.4 * Math.sin(tMs / 320) : 0;
+      ? 3.2 + 1.0 * Math.sin(tMs / 60)
+      : state.phase === 'burning' || state.phase === 'inhaling' ? 1.8 + 0.5 * Math.sin(tMs / 320) : 0;
     this.emberMat.emissiveIntensity = breathe;
+
+    // 炭火辉光精灵：骑在灰帽与火光层交界，随呼吸脉动（几何太小，靠加色 billboard 读出"在燃烧"）
+    this.emberGlow.position.y = paperTop + 0.050;
+    const glowStrength = Math.min(1, breathe / 3);   // breathe∈[0,4.2] 归一
+    this.emberGlow.material.opacity = 0.28 + 0.5 * glowStrength;
+    this.emberGlow.scale.setScalar(0.09 + 0.06 * glowStrength);
 
     // 燃烧头四层整体显隐：只在点燃后（burning/inhaling）可见（unlit/stubbed/burnt 下隐藏）
     this.headGroup.visible = state.phase === 'burning' || state.phase === 'inhaling';

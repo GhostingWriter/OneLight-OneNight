@@ -87,7 +87,7 @@ Page({
     try {
       engine = new Engine(canvas);
       // 画质管线对齐首页 pack 舞台（sRGB+ACES 治发灰发白）；全屏页按机型走 SSAA 梯位（低配自动让路）
-      engine.setupQualityPipeline(1.15);
+      engine.setupQualityPipeline(1.05);   // 曝光压一档防烟身过曝
       const t = engine.pickFullscreenQuality();
       tier.dpr = t.dpr; tier.ssaa = t.ssaa;
       engine.applyBufferScale(tier.dpr, tier.ssaa);

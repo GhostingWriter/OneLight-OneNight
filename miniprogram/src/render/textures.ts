@@ -136,14 +136,14 @@ export function makeAshTipTexture(): THREE.Texture {
   return tex;
 }
 
-// 火光层 emissiveMap：纵向亮度渐变（flipY：canvas 顶=圆柱顶）——顶部最亮、底部最暗
+// 火光层 emissiveMap：纵向亮度渐变（flipY：canvas 顶=圆柱顶）——顶部最亮、底部渐暗（整体保持高位，燃烧段全段读作烧红）
 export function makeGlowGradientTexture(): THREE.Texture {
   const c = wx.createOffscreenCanvas({ type: '2d', width: 4, height: 64 } as any);
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 64);
   g.addColorStop(0, '#FFFFFF');
-  g.addColorStop(0.55, '#9A9A9A');
-  g.addColorStop(1, '#2E2E2E');
+  g.addColorStop(0.55, '#C8C8C8');
+  g.addColorStop(1, '#585858');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 64);
   return new THREE.CanvasTexture(c as any);
 }
