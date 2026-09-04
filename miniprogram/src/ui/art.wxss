@@ -201,14 +201,21 @@
   border-radius: 14rpx;
 }
 
-/* 黄铜信使（Zippo 风）：分缝线在 28% 处 + 铰链凸块 + 方盖小矩形 + 右侧高光 */
+/* 黄铜信使（Zippo 风）：分缝线在 28% 处 + 铰链凸块 + 方盖小矩形 + 右侧高光
+   3D 侧重构为铬钢竹刻后（zippo.ts），此处 CSS 拟物同步铬钢配色 + 左侧竹竿蚀刻 */
 .art-ltr-brass {
-  background-image: linear-gradient(100deg, #E2BE74, #8A6A2E);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .10) 0 1rpx, transparent 1rpx 5rpx), /* 拉丝细纹 */
+    repeating-linear-gradient(180deg, transparent 0 10rpx, rgba(58, 62, 68, .42) 10rpx 24rpx, transparent 24rpx 32rpx), /* 竹竿分段 */
+    linear-gradient(100deg, #E8EAEE, #9FA5AD);
+  background-size: 100% 100%, 5rpx 62%, 100% 100%;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-position: 0 0, 26rpx 30%, 0 0;
   box-shadow:
     0 18rpx 28rpx rgba(0, 0, 0, .55),
-    inset 0 2rpx 4rpx rgba(255, 245, 220, .55),
-    inset 8rpx 0 14rpx rgba(60, 40, 10, .28),
-    inset -10rpx 0 18rpx rgba(255, 240, 200, .30);
+    inset 0 2rpx 4rpx rgba(255, 255, 255, .60),
+    inset 8rpx 0 14rpx rgba(40, 44, 50, .25),
+    inset -10rpx 0 18rpx rgba(255, 255, 255, .35);
 }
 .art-ltr-brass::before {
   content: '';
@@ -219,13 +226,14 @@
   height: 58rpx; /* ≈28% 上盖 */
   border-radius: 14rpx 14rpx 2rpx 2rpx;
   background-image:
-    linear-gradient(90deg, transparent 46rpx, rgba(96, 70, 26, .55) 46rpx, rgba(96, 70, 26, .55) 104rpx, transparent 104rpx),
-    linear-gradient(100deg, #EFCF8E, #B08A45);
-  background-repeat: no-repeat, no-repeat;
-  background-size: 150rpx 38rpx, 100% 100%;
-  background-position: center 11rpx, 0 0;
-  border-bottom: 3rpx solid rgba(58, 40, 14, .70); /* Zippo 分缝线 */
-  box-shadow: 0 4rpx 8rpx rgba(40, 26, 8, .35);
+    linear-gradient(90deg, transparent 46rpx, rgba(70, 74, 80, .55) 46rpx, rgba(70, 74, 80, .55) 104rpx, transparent 104rpx),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 1rpx, transparent 1rpx 5rpx),
+    linear-gradient(100deg, #F0F2F5, #B4BAC2);
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-size: 150rpx 38rpx, 100% 100%, 100% 100%;
+  background-position: center 11rpx, 0 0, 0 0;
+  border-bottom: 3rpx solid rgba(52, 56, 62, .70); /* Zippo 分缝线 */
+  box-shadow: 0 4rpx 8rpx rgba(30, 32, 36, .35);
   box-sizing: border-box;
 }
 .art-ltr-brass::after {
@@ -237,8 +245,8 @@
   height: 12rpx;
   margin-left: -18rpx;
   border-radius: 4rpx;
-  background: linear-gradient(180deg, #8A6A2E, #5E4620); /* 铰链凸块 */
-  box-shadow: 0 1rpx 2rpx rgba(40, 26, 8, .60);
+  background: linear-gradient(180deg, #6E747C, #464B52); /* 铰链凸块 */
+  box-shadow: 0 1rpx 2rpx rgba(30, 32, 36, .60);
 }
 
 /* 蓝盒一次性：细长蓝塑身 + 白顶帽 + 金属打火头 */
@@ -290,8 +298,8 @@
   text-align: center;
 }
 .art-ltr-brass .art-ltr-name {
-  color: rgba(72, 50, 18, .92);
-  text-shadow: 0 1rpx 1rpx rgba(255, 236, 190, .55); /* 阴刻感 */
+  color: rgba(56, 60, 66, .92);
+  text-shadow: 0 1rpx 1rpx rgba(240, 244, 248, .65); /* 阴刻感 */
 }
 .art-ltr-bluebox .art-ltr-name {
   color: rgba(255, 255, 255, .95);
