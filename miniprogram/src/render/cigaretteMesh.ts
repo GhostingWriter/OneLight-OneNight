@@ -25,7 +25,7 @@ export class CigaretteMesh {
     this.headGroup = new THREE.Group();
     this.ashRings = [];
     this.tipScratch = new THREE.Vector3();
-    const paperLen = 0.66, filterLen = 0.34;
+    const paperLen = 0.83, filterLen = 0.42;   // 加长版（总长 1.25，比例不变：滤嘴 34%）
     // ① 滤嘴：纯色水松纸（sRGB 色值转线性，出口还原品牌色）——光滑缎面质感，无斑点凹凸
     const filterMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(spec.filterColor).convertSRGBToLinear(),
@@ -40,38 +40,38 @@ export class CigaretteMesh {
     });
 
     this.emberMat = new THREE.MeshStandardMaterial({
-      color: 0x1a0d08, emissive: 0xff8a1a, emissiveIntensity: 0.0, roughness: 1,   // 亮橙金炽炭色（参考截图：中心金橙的余烬，非深红）
+      color: 0x1a0d08, emissive: 0xe8360f, emissiveIntensity: 0.0, roughness: 1,   // 偏红高温色（用户定调：燃烧区要读作红）
     });
     this.emberMat.name = 'ember';
 
-    this.paper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, paperLen, 48), paperMat);
+    this.paper = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, paperLen, 48), paperMat);
     this.paper.position.y = filterLen + paperLen / 2;   // 相对 paperGroup（锚点=滤嘴顶）
 
     // 金圈：骑在滤嘴顶与烟纸交界（y = filterLen + 0.015，高 0.03），半径略小于滤嘴、略大于烟纸
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0565, 0.0565, 0.03, 48), bandMat);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.03, 48), bandMat);
     band.position.y = filterLen + 0.015;
 
     // —— 燃烧头四层（自下而上堆叠，总高 0.064；火光层最宽最亮，保证"看得出在燃烧"）——
     // ① 干纸过渡带（原"撕纸锯齿"层改光滑）：纸顶棕色调，无 alpha 镂空
     const burnEdge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0545, 0.0545, 0.010, 32),
+      new THREE.CylinderGeometry(0.046, 0.046, 0.010, 32),
       new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7a5632).convertSRGBToLinear(), roughness: 1 }),
     );
     // ② 红黑未燃尽层：棕→暗红黑平滑渐变 + 阴燃自发光（提亮让燃烧段整体读作"烧红"）
     const charBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.053, 0.053, 0.016, 32),
+      new THREE.CylinderGeometry(0.045, 0.045, 0.016, 32),
       new THREE.MeshStandardMaterial({ map: makeCharTexture(), roughness: 0.9, emissive: 0x3A0E00, emissiveIntensity: 0.7 }),
     );
     // ③ 火光层 glowBand：炽亮橙红燃烧界面（四层中最宽）——emissiveMap 纵向亮度渐变，呼吸走 emberMat
     const glowBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0515, 0.0515, 0.024, 32),
+      new THREE.CylinderGeometry(0.044, 0.044, 0.024, 32),
       this.emberMat,
     );
     this.emberMat.emissiveMap = makeGlowGradientTexture();
 
     // ④ ashCap：光滑灰帽——平滑灰渐变 + 底部火光暖渗，顶缘平直无锯齿无断口
     this.ashCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.047, 0.014, 32),
+      new THREE.CylinderGeometry(0.0425, 0.0395, 0.014, 32),
       new THREE.MeshStandardMaterial({ map: makeAshTipTexture(), roughness: 1 }),
     );
 
@@ -83,14 +83,14 @@ export class CigaretteMesh {
     // 炭火辉光精灵：billboard 加色叠在烟头上（几何太小，纯 emissive 读不出"在燃烧"），
     // 随呼吸脉动；z 前移出纸面防深度测试裁掉
     this.emberGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: getSoftSpriteTexture(), color: 0xff9a30,
+      map: getSoftSpriteTexture(), color: 0xf2401e,
       blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0,
     }));
     this.emberGlow.position.set(0, filterLen + paperLen + 0.048, 0.07);   // 满长初值，update 按 paperTop 校正
     this.emberGlow.scale.setScalar(0.12);
     this.headGroup.add(this.emberGlow);
 
-    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, filterLen, 48), filterMat);
+    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, filterLen, 48), filterMat);
     filter.position.y = filterLen / 2;
 
     // 烟灰环：龟裂烟灰贴图 + 双色 tint——近燃烧界面前 1/3 亮（0xD8D2C4），其余灰深（0xB9B4A8）；
@@ -100,7 +100,7 @@ export class CigaretteMesh {
     const lightCount = Math.ceil(spec.ashSegments / 3);
     for (let i = 0; i < spec.ashSegments; i++) {
       const ring = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.058, 0.058, 0.11, 32),
+        new THREE.CylinderGeometry(0.049, 0.049, 0.11, 32),
         i < lightCount ? ashLightMat : ashDarkMat,
       );
       ring.visible = false;

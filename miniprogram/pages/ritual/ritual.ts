@@ -33,6 +33,7 @@ Page({
   holdTimer: null as any,
   holding: false,
   hudAcc: 0,
+  btnHolding: false,   // 左侧"深吸一口"按钮按住态（与画布按住态互不影响）
 
   async onLoad(query: any) {
     const save = await ensureSettled();
@@ -200,6 +201,50 @@ Page({
       }
       d.onGesture(g);   // 无论是否点着都交给导演（dy>120 → STUB 路径依赖于此）
     }
+  },
+
+  /** —— 左侧竖排按钮：与手势走同一条导演管线，按相位自动生效/忽略 —— */
+
+  /** 深吸一口（按住）：LIGHT=点燃、SMOKE=吸气、STUB=掐灭收尾，touchend 收口 */
+  onBtnHoldStart() {
+    const d = this.director; if (!d) return;
+    if (d.phase !== 'LIGHT' && d.phase !== 'SMOKE' && d.phase !== 'STUB') return;
+    this.btnHolding = true;
+    sfx.inhale();
+    d.onGesture({ kind: 'inhale-start' });
+  },
+  onBtnHoldEnd() {
+    if (!this.btnHolding) return;
+    this.btnHolding = false;
+    const d = this.director; if (!d) return;
+    sfx.exhaleSoft();
+    d.onGesture({ kind: 'inhale-end' });
+  },
+
+  /** 弹灰（轻点） */
+  onBtnFlick() {
+    const d = this.director, st = this.stage; if (!d || !st) return;
+    if (d.phase !== 'SMOKE') return;
+    const dropped = d.flickAsh();
+    if (dropped > 0) { st.fx.emitAshFall(st.cig.emberTipWorld(), dropped); sfx.ashFall(); }
+  },
+
+  /** 吐烟圈（轻点，向上吐） */
+  onBtnSmokeRing() {
+    const d = this.director, st = this.stage; if (!d || !st || !this.cigSpec) return;
+    if (d.phase !== 'SMOKE') return;
+    if (d.cig.phase === 'burning' || d.cig.phase === 'inhaling') {
+      st.fx.emitExhale(st.exhaleOrigin, RitualStage.swipeToDir(0.35, 1), this.cigSpec, 1);
+      sfx.exhale();
+    }
+  },
+
+  /** 掐灭（轻点）：SMOKE → STUB → 掐灭收尾归档，一次完成 */
+  onBtnStub() {
+    const d = this.director; if (!d) return;
+    if (d.phase !== 'SMOKE') return;
+    d.onGesture({ kind: 'strike' });         // 与下滑手势同路径：SMOKE → STUB
+    d.onGesture({ kind: 'inhale-start' });   // STUB → stubOut → ARCHIVE
   },
 
   /** 打火机磨损回写（仪式结束与退出时都写，幂等替换） */

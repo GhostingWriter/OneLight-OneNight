@@ -5,13 +5,18 @@
 
   <view class="vignette"></view>
 
+  <view class="action-bar">
+    <view class="act-btn" bindtouchstart="onBtnHoldStart" bindtouchend="onBtnHoldEnd" bindtouchcancel="onBtnHoldEnd">深吸一口</view>
+    <view class="act-btn" bindtap="onBtnFlick">弹灰</view>
+    <view class="act-btn" bindtap="onBtnSmokeRing">吐烟圈</view>
+    <view class="act-btn" bindtap="onBtnStub">掐灭</view>
+  </view>
+
   <view class="hud-top">
     <view class="brand serif">借个火 · 深夜车内</view>
     <view class="phase serif">{{phaseLabel}}</view>
     <view class="scene-copy">{{metaText}}</view>
   </view>
-
-  <view class="warn-vertical">吸 烟 有 害 健 康 · 虚 拟 演 绎</view>
 
   <view class="status" wx:if="{{smoking}}">
     <view class="bar"><view class="bar-fill" style="width:{{burnPct}}%"></view></view>

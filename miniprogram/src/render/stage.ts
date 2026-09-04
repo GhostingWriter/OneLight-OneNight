@@ -42,7 +42,7 @@ export class RitualStage {
     this.keyTarget = new THREE.Object3D();
     this.keyLight.target = this.keyTarget;
     this.fillLight = new THREE.PointLight(0xd8c2aa, 0.4, 12);   // 左侧弱补光
-    this.emberLight = new THREE.PointLight(0xff8a2a, 0, 6);          // 烟头火光（亮橙金炽炭色）
+    this.emberLight = new THREE.PointLight(0xef3512, 0, 6);          // 烟头火光（偏红高温色）
     this.flameLight = new THREE.PointLight(0xff9030, 0, 5);          // 火苗瞬态照明（亮橙）
     const rim = new THREE.DirectionalLight(0x9a8570, 1.0);   // 暖灰轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）
     rim.position.set(-1.5, 3, -2.5);
@@ -68,12 +68,14 @@ export class RitualStage {
     const aspect = camera.aspect;
     const camZ = camera.position.z;
 
-    // 烟支（主角）：目标占屏高 ~33%（原 ~45% 顶天出画），顶留白 17% 避让 HUD 大字，底部留白给打火机/提示区
-    const CIG_VIS_H = 1.06;   // 烟支全长 1.0 + 燃烧头外露余量
-    const cigDepth = CIG_VIS_H / 0.33 / 2 / tanHalf;
+    // 烟支（主角）：加长版 1.25（用户定调：向下生长，第一版 1.5 过长回调）——
+    // 烟尖钉在顶部 17% 留白处，底缘留 8%，由总长反推取景深度
+    const CIG_LEN = 1.25;
+    const halfHCig = CIG_LEN / (1 - 0.17 - 0.08) / 2;   // 屏幕半高（世界单位）
+    const cigDepth = halfHCig / tanHalf;
     const cigZ = camZ - cigDepth;
-    const halfH = tanHalf * cigDepth;
-    const cigY = halfH * (1 - 0.17 * 2) - CIG_VIS_H;   // 烟尖 y → 顶留白恰为 17% 屏高
+    const tipY = halfHCig * (1 - 0.17 * 2);             // 烟尖 y → 顶留白恰为 17% 屏高
+    const cigY = tipY - CIG_LEN;                        // 组原点在滤嘴底端，烟自原点向上长到烟尖
     this.cig = new CigaretteMesh(cigSpec);
     this.cig.group.position.set(0, cigY, cigZ);
     scene.add(this.cig.group);
