@@ -148,40 +148,39 @@ export function makeGlowGradientTexture(): THREE.Texture {
   return new THREE.CanvasTexture(c as any);
 }
 
-// 深夜车窗背景板（仪式页氛围层）：上 2/3 车窗——冷蓝夜色 + 玻璃雨痕；
-// 下 1/3 仪表台剪影 + 台缘一线暖橙缘光。MeshBasicMaterial 使用（不受灯光影响，暗度可预测），
-// 光斑漂移由舞台平移整块面片实现（振幅远小于面片出画余量）。
-// 贴图必须标 sRGB：仪式页走 sRGB 输出管线，不标会被当线性色整体提亮成"蓝傍晚"（实拍踩过）
+// 深夜车内背景板（仪式页氛围层）：暖暗棕黑渐变 + 玻璃雨痕；下 1/3 仪表台剪影 + 台缘暖缘光。
+// 色调对齐参考截图（暗棕氛围，非冷蓝非纯黑）。MeshBasicMaterial 使用（不受灯光影响，暗度可预测），
+// 贴图必须标 sRGB：仪式页走 sRGB 输出管线，不标会被当线性色整体提亮（实拍踩过）。
 export function makeNightDriveBackdropTexture(): THREE.Texture {
   const W = 512, H = 1024;
   const c = wx.createOffscreenCanvas({ type: '2d', width: W, height: H } as any);
   const ctx = c.getContext('2d');
-  // 车窗夜色：顶冷蓝 → 地平线沉暗（第一版过暗到肉眼读不出"蓝"，这组值在近黑环境里仍可辨冷蓝）
+  // 环境渐变：上暖暗棕 → 下沉入黑
   const sky = ctx.createLinearGradient(0, 0, 0, H * 0.7);
-  sky.addColorStop(0, '#17243E');
-  sky.addColorStop(0.55, '#101B31');
-  sky.addColorStop(1, '#0A1224');
+  sky.addColorStop(0, '#241A10');
+  sky.addColorStop(0.55, '#191009');
+  sky.addColorStop(1, '#0E0906');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  // 玻璃雨痕：细竖微斜水路（0.12 alpha：近黑环境里可辨但不抢戏）
-  ctx.globalAlpha = 0.12;
-  ctx.strokeStyle = '#93ABDB'; ctx.lineWidth = 1;
+  // 玻璃雨痕：细竖微斜水路（暖灰，融入暗棕环境）
+  ctx.globalAlpha = 0.10;
+  ctx.strokeStyle = '#D7BEA5'; ctx.lineWidth = 1;
   for (let i = 0; i < 20; i++) {
     const x = Math.random() * W, y = Math.random() * H * 0.5;
     const len = 26 + Math.random() * 54, slant = (Math.random() - 0.5) * 6;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + slant, y + len); ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  // 仪表台剪影：近黑台面 + 台缘冷白缘光（全场冷色调，暖光只保留给火苗/烟头）
+  // 仪表台剪影：近黑台面 + 台缘暖缘光（对齐参考截图的暖暗氛围）
   const dashTop = H * 0.685;
   const dash = ctx.createLinearGradient(0, dashTop, 0, H);
-  dash.addColorStop(0, '#120C06');
-  dash.addColorStop(0.18, '#090604');
-  dash.addColorStop(1, '#030201');
+  dash.addColorStop(0, '#171008');
+  dash.addColorStop(0.18, '#0C0805');
+  dash.addColorStop(1, '#040302');
   ctx.fillStyle = dash; ctx.fillRect(0, dashTop, W, H - dashTop);
   const rim = ctx.createLinearGradient(0, dashTop - 14, 0, dashTop + 10);
-  rim.addColorStop(0, 'rgba(165,195,245,0)');
-  rim.addColorStop(0.5, 'rgba(165,195,245,0.26)');
-  rim.addColorStop(1, 'rgba(165,195,245,0)');
+  rim.addColorStop(0, 'rgba(255,170,90,0)');
+  rim.addColorStop(0.5, 'rgba(255,170,90,0.24)');
+  rim.addColorStop(1, 'rgba(255,170,90,0)');
   ctx.fillStyle = rim; ctx.fillRect(0, dashTop - 14, W, 24);
   const tex = new THREE.CanvasTexture(c as any);
   tex.encoding = (THREE as any).sRGBEncoding;   // 值即屏幕色：标 sRGB 防线性误读提亮

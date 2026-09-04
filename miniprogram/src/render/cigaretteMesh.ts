@@ -38,7 +38,7 @@ export class CigaretteMesh {
     });
 
     this.emberMat = new THREE.MeshStandardMaterial({
-      color: 0x1a0d08, emissive: 0xff6200, emissiveIntensity: 0.0, roughness: 1,
+      color: 0x1a0d08, emissive: 0xf03c0c, emissiveIntensity: 0.0, roughness: 1,   // 偏红高温色（用户定调）
     });
     this.emberMat.name = 'ember';
 

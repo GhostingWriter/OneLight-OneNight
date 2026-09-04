@@ -1,6 +1,6 @@
-// 仪式舞台：深夜车内 —— 冷白蓝聚光主光（用户定调全场冷色调）+ 车窗冷蓝补光 + 雨夜车窗背景板
+// 仪式舞台：深夜车内 —— 暖暗场柔光（参考截图定调：暗棕氛围，非冷蓝非高饱和橙）+ 雨夜背景板
 // P0 fit-to-frame 取景（fov+宽高比反推道具位）；P1 氛围层：背景板漂移/聚光主光/烟头火光噪声闪烁/
-//   火苗瞬态照明/相机微呼吸与吸气 push-in（接地光池经用户验收移除）；暖色只保留给火苗/烟头火光
+//   火苗瞬态照明/相机微呼吸与吸气 push-in（接地光池经用户验收移除）；火光区=偏红高温色
 // env fallback 梯位（截图验收用）：①scene.environment（现行）→②逐材质 mat.envMap=envTex →③PMREMGenerator.fromEquirectangular →④keyLight ×1.5 + 金属 emissive 微光
 import * as THREE from 'three-platformize';
 import { CigaretteMesh } from './cigaretteMesh';
@@ -32,17 +32,17 @@ export class RitualStage {
     this.pushIn = 0;
     this.exhaleOrigin = new THREE.Vector3();
     this.fx = new RitualFX();
-    this.envTex = makeEnvTexture(true);   // 冷调环境贴图：金属反光不带暖橙灯带（与全场冷色调一致）
+    scene.background = new THREE.Color(0x130d09);   // 暖暗棕黑（参考截图定调：暗棕氛围，非纯黑非冷蓝）
+    scene.fog = new THREE.Fog(0x130d09, 7, 16);
+    this.envTex = makeEnvTexture();   // 暖调环境贴图（金属反光带回微暖；冷调变体 makeEnvTexture(true) 弃用）
     scene.environment = this.envTex;   // 金属反光来源；WebGL1 经内部 PMREM 转换（roughness 分级模糊）；老设备缺 half-float RT 时 env 退化，走文件头梯位②③④
-    scene.background = new THREE.Color(0x08090c);   // 冷调近黑（与雾同色）
-    scene.fog = new THREE.Fog(0x08090c, 7, 16);
-    scene.add(new THREE.HemisphereLight(0x44506a, 0x141821, 0.45));  // 车窗冷蓝顶光
-    this.keyLight = new THREE.SpotLight(0xc9daf5, 3.2, 18, 0.62, 0.7, 1);   // 冷白蓝聚光主光（用户定调全场冷色调，暖光只留给火苗/烟头）
+    scene.add(new THREE.HemisphereLight(0x4a4136, 0x161009, 0.4));   // 暖暗环境补光（低强度，只提暗部不抢火光）
+    this.keyLight = new THREE.SpotLight(0xffdcae, 3.0, 18, 0.62, 0.7, 1);   // 柔和暖白聚光主光（参考截图：暖暗场里烟身受柔暖光，非高饱和橙）
     this.keyTarget = new THREE.Object3D();
     this.keyLight.target = this.keyTarget;
-    this.emberLight = new THREE.PointLight(0xff5a1f, 0, 6);          // 烟头火光（暖色是唯一暖源，冷场下更跳）
-    this.flameLight = new THREE.PointLight(0xff8a3c, 0, 5);          // 火苗瞬态照明
-    const rim = new THREE.DirectionalLight(0x6a86c8, 1.2);   // 冷蓝轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）
+    this.emberLight = new THREE.PointLight(0xff3a12, 0, 6);          // 烟头火光（偏红高温色）
+    this.flameLight = new THREE.PointLight(0xf5501e, 0, 5);          // 火苗瞬态照明（偏红高温色）
+    const rim = new THREE.DirectionalLight(0x9a8570, 1.0);   // 暖灰轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）
     rim.position.set(-1.5, 3, -2.5);
     scene.add(this.keyLight, this.keyTarget, this.emberLight, this.flameLight, rim);
 
