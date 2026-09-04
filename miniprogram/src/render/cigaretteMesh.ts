@@ -1,23 +1,19 @@
 // 烟支网格：三段拟物——水松纸滤嘴 / 烫金接装圈 / 罗纹烟纸
-// 燃烧头五层拟真（从下往上）：纸身 → 剥落层 flakeRing（撕纸锯齿边缘）→ 红黑未燃尽层 charBand（阴燃暗红）
-//   → 火光层 glowBand（炽亮橙红，emissive 呼吸）→ 龟裂烟灰帽 ashCap；四件收进 headGroup 按 phase 整体显隐
-// 纸体随 burn 缩短、烟灰环分段外露堆叠在灰帽之下
+// 造型定调（用户参考图验收）：滤嘴加长（34%）、全身光滑无颗粒（纯色材质+光照塑形，无贴图噪点）、
+//   燃烧头压短且无锯齿（四层总高 0.06，撕纸/断口类 alpha 镂空全部移除）
 // 布局：原点在滤嘴底端，烟沿 +Y 立起；总长 1（世界单位由舞台统一缩放）
 import * as THREE from 'three-platformize';
 import { CigSpec } from '../domain/types';
 import { CigState } from '../domain/cigarette';
-import { makeCorkTexture, makeCorkBumpTexture, makeCrackedAshTexture, makeFlakeTexture, makePaperTexture, makePaperBumpTexture, makeAshCapTexture, makeCharTexture, makeGlowGradientTexture } from './textures';
+import { makeCharTexture, makeAshTipTexture, makeGlowGradientTexture, makeCrackedAshTexture } from './textures';
 
 export class CigaretteMesh {
   group: THREE.Group;                     // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
   private emberMat: THREE.MeshStandardMaterial;
   private paperGroup: THREE.Group;        // 锚点在底部（滤嘴端）
   private paper: THREE.Mesh;
-  private headGroup: THREE.Group;         // 燃烧头四层（flakeRing/charBand/glowBand/ashCap），按 phase 整体显隐
-  private flakeRing: THREE.Mesh;          // ① 剥落层：撕纸锯齿边缘
-  private charBand: THREE.Mesh;           // ② 红黑未燃尽层：阴燃暗红
-  private glowBand: THREE.Mesh;           // ③ 火光层：炽亮橙红（emberMat 呼吸）
-  private ashCap: THREE.Mesh;             // ④ 薄灰壳（点燃后随 headGroup 常显）
+  private headGroup: THREE.Group;         // 燃烧头四层（burnEdge/charBand/glowBand/ashCap），按 phase 整体显隐
+  private ashCap: THREE.Mesh;             // 灰帽（光滑顶缘）
   private ashRings: THREE.Mesh[];
   private tipScratch: THREE.Vector3;      // emberTipWorld 复用，避免每帧 GC
 
@@ -27,20 +23,18 @@ export class CigaretteMesh {
     this.headGroup = new THREE.Group();
     this.ashRings = [];
     this.tipScratch = new THREE.Vector3();
-    const paperLen = 0.72, filterLen = 0.28;
-    // ① 滤嘴：水松纸贴图自带 tint（spec.filterColor）+ 凹凸斑点（map/bump 同源颗粒），特写主角用 256 高清版
+    const paperLen = 0.66, filterLen = 0.34;
+    // ① 滤嘴：纯色水松纸（sRGB 色值转线性，出口还原品牌色）——光滑缎面质感，无斑点凹凸
     const filterMat = new THREE.MeshStandardMaterial({
-      map: makeCorkTexture(spec.filterColor, 256),
-      bumpMap: makeCorkBumpTexture(128), bumpScale: 0.018,
-      roughness: 0.9,
+      color: new THREE.Color(spec.filterColor).convertSRGBToLinear(),
+      roughness: 0.55,
     });
-    // ② 接装纸金圈：metalness 0.9 吃 scene.environment 反光（envMapIntensity 提一档更"烫金"），成为滤嘴/烟纸交界的"烫金水线"
+    // ② 接装纸金圈：metalness 0.9 吃 scene.environment 反光（envMapIntensity 1.35），滤嘴/烟纸交界的"烫金水线"
     const bandMat = new THREE.MeshStandardMaterial({ color: 0xC9A24B, metalness: 0.9, roughness: 0.35, envMapIntensity: 1.35 });
-    // ③ 烟纸：纯白罗纹贴图（差异化留给滤嘴）+ 横向罗纹凹凸（低对比防摩尔纹），特写主角用 256 高清版
+    // ③ 烟纸：暖白纯色，光滑缎面（形态明暗全部交给灯光）
     const paperMat = new THREE.MeshStandardMaterial({
-      map: makePaperTexture(256),
-      bumpMap: makePaperBumpTexture(128), bumpScale: 0.005,
-      roughness: 0.6,
+      color: new THREE.Color(0xf5f1e8).convertSRGBToLinear(),
+      roughness: 0.5,
     });
 
     this.emberMat = new THREE.MeshStandardMaterial({
@@ -55,37 +49,34 @@ export class CigaretteMesh {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0565, 0.0565, 0.03, 20), bandMat);
     band.position.y = filterLen + 0.015;
 
-    // —— 燃烧头四层（自下而上堆叠，构造时中心 y 由 update() 按 paperTop 定位）——
-    // ① 剥落层 flakeRing：纸顶撕纸锯齿边缘——干纸棕贴图，顶部按列随机透明，
-    //    alphaTest 0.5 走 three 内建 discard（WebGL1 可用，无需 transparent）；半径略小于纸身（向上递减）
-    this.flakeRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0545, 0.0545, 0.022, 20),
-      new THREE.MeshStandardMaterial({ map: makeFlakeTexture(), alphaTest: 0.5, roughness: 1 }),
+    // —— 燃烧头四层（自下而上堆叠，总高 0.06；中心 y 由 update() 按 paperTop 定位）——
+    // ① 干纸过渡带（原"撕纸锯齿"层改光滑）：纸顶棕色调，无 alpha 镂空
+    const burnEdge = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0545, 0.0545, 0.012, 20),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7a5632).convertSRGBToLinear(), roughness: 1 }),
     );
-    // ② 红黑未燃尽层 charBand：贴图底部干纸棕与剥落层同色无缝衔接，向上渐入暗红黑（低 emissive 阴燃）
-    this.charBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.053, 0.053, 0.03, 20),
+    // ② 红黑未燃尽层：棕→暗红黑平滑渐变（低 emissive 阴燃）
+    const charBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.053, 0.053, 0.016, 20),
       new THREE.MeshStandardMaterial({ map: makeCharTexture(), roughness: 0.9, emissive: 0x3A0E00, emissiveIntensity: 0.35 }),
     );
     // ③ 火光层 glowBand：炽亮橙红燃烧界面——emissiveMap 纵向亮度渐变（顶亮底暗），呼吸走 emberMat
-    this.glowBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0515, 0.0515, 0.032, 20),
+    const glowBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0515, 0.0515, 0.018, 20),
       this.emberMat,
     );
     this.emberMat.emissiveMap = makeGlowGradientTexture();
 
-    // ④ ashCap：薄灰壳——粗锯齿 + 断点缺口 + 微锥度 + 歪斜 + 非均匀缩放；半径全层最小（向上递减）
+    // ④ ashCap：光滑灰帽——平滑灰渐变 + 底部火光暖渗，顶缘平直无锯齿无断口
     this.ashCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.047, 0.026, 20),
-      new THREE.MeshStandardMaterial({ map: makeAshCapTexture(), alphaTest: 0.5, roughness: 1 }),
+      new THREE.CylinderGeometry(0.05, 0.047, 0.014, 20),
+      new THREE.MeshStandardMaterial({ map: makeAshTipTexture(), roughness: 1 }),
     );
-    this.ashCap.rotation.z = (Math.random() - 0.5) * 0.12;
-    this.ashCap.scale.set(0.94 + Math.random() * 0.12, 1, 0.94 + Math.random() * 0.12);
 
-    this.headGroup.add(this.flakeRing, this.charBand, this.glowBand, this.ashCap);
+    this.headGroup.add(burnEdge, charBand, glowBand, this.ashCap);
     this.headGroup.visible = false;   // 点燃（burning/inhaling）才整体显示，由 update() 按 phase 切换
     this.paperGroup.add(this.paper, band, this.headGroup);
-    this.paperGroup.userData = { paperLen, filterLen, ember: this.glowBand };
+    this.paperGroup.userData = { paperLen, filterLen, ember: glowBand };
 
     const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, filterLen, 20), filterMat);
     filter.position.y = filterLen / 2;
@@ -118,17 +109,16 @@ export class CigaretteMesh {
     this.paper.scale.y = Math.max(0.02, remainRatio);
     this.paper.position.y = filterLen + curLen / 2;
 
-    // 燃烧头四层自下而上无缝堆叠（高度 0.022 / 0.03 / 0.032 / 0.026，半径向上递减 0.0545→0.053→0.0515→0.05）：
-    //   灰壳底缘的火光暖渐变（makeAshCapTexture）与 glowBand 上缘软分界；
-    //   红黑层贴图底部干纸棕与剥落层同色无缝衔接
-    //   flakeRing 骑在纸顶：            中心 = paperTop + 0.022/2            = paperTop + 0.011
-    //   charBand 底贴 flakeRing 顶：    中心 = paperTop + 0.022 + 0.03/2     = paperTop + 0.037
-    //   glowBand 底贴 charBand 顶：     中心 = paperTop + 0.052 + 0.032/2    = paperTop + 0.068
-    //   ashCap 底贴 glowBand 顶：       中心 = paperTop + 0.084 + 0.026/2    = paperTop + 0.097
-    this.flakeRing.position.y = paperTop + 0.011;
-    this.charBand.position.y = paperTop + 0.037;
-    ember.position.y = paperTop + 0.068;   // userData.ember 即 glowBand（火光层）
-    this.ashCap.position.y = paperTop + 0.097;
+    // 燃烧头四层自下而上无缝堆叠（高度 0.012 / 0.016 / 0.018 / 0.014，总 0.06）：
+    //   burnEdge 骑在纸顶：          中心 = paperTop + 0.012/2            = paperTop + 0.006
+    //   charBand 底贴 burnEdge 顶：  中心 = paperTop + 0.012 + 0.016/2    = paperTop + 0.020
+    //   glowBand 底贴 charBand 顶：  中心 = paperTop + 0.028 + 0.018/2    = paperTop + 0.037
+    //   ashCap 底贴 glowBand 顶：    中心 = paperTop + 0.046 + 0.014/2    = paperTop + 0.053
+    const layers = this.headGroup.children;
+    layers[0].position.y = paperTop + 0.006;
+    layers[1].position.y = paperTop + 0.020;
+    ember.position.y = paperTop + 0.037;   // userData.ember 即 glowBand（火光层）
+    this.ashCap.position.y = paperTop + 0.053;
 
     // ember 呼吸（glowBand 材质）：静置 0.6+0.3sin，吸气 2.2+0.8sin（炽亮快速脉动）
     const breathe = inhaling
