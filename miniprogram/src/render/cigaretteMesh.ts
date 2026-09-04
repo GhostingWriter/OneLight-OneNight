@@ -33,14 +33,14 @@ export class CigaretteMesh {
     });
     // ② 接装纸金圈：metalness 0.9 吃 scene.environment 反光（envMapIntensity 1.35），滤嘴/烟纸交界的"烫金水线"
     const bandMat = new THREE.MeshStandardMaterial({ color: 0xC9A24B, metalness: 0.9, roughness: 0.35, envMapIntensity: 1.35 });
-    // ③ 烟纸：暖白纯色，光滑缎面（形态明暗全部交给灯光）
+    // ③ 烟纸：暖白纯色，光滑缎面（粗糙度略高把高光铺开防过曝热点；形态明暗交给灯光）
     const paperMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(0xf5f1e8).convertSRGBToLinear(),
-      roughness: 0.5,
+      roughness: 0.6,
     });
 
     this.emberMat = new THREE.MeshStandardMaterial({
-      color: 0x1a0d08, emissive: 0xf03c0c, emissiveIntensity: 0.0, roughness: 1,   // 偏红高温色（用户定调）
+      color: 0x1a0d08, emissive: 0xff8a1a, emissiveIntensity: 0.0, roughness: 1,   // 亮橙金炽炭色（参考截图：中心金橙的余烬，非深红）
     });
     this.emberMat.name = 'ember';
 
@@ -83,7 +83,7 @@ export class CigaretteMesh {
     // 炭火辉光精灵：billboard 加色叠在烟头上（几何太小，纯 emissive 读不出"在燃烧"），
     // 随呼吸脉动；z 前移出纸面防深度测试裁掉
     this.emberGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: getSoftSpriteTexture(), color: 0xff3c14,
+      map: getSoftSpriteTexture(), color: 0xff9a30,
       blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0,
     }));
     this.emberGlow.position.set(0, filterLen + paperLen + 0.048, 0.07);   // 满长初值，update 按 paperTop 校正
