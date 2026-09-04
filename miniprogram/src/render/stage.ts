@@ -1,6 +1,6 @@
 // 仪式舞台：深夜车内 —— 仪表盘暖橙聚光主光 + 车窗冷蓝补光 + 雨夜车窗背景板
-// P0 fit-to-frame 取景（fov+宽高比反推道具位）；P1 氛围层：背景板 bokeh 漂移 / 打火机接地光池 /
-//   聚光主光 / 烟头火光噪声闪烁 / 火苗瞬态照明 / 相机微呼吸与吸气 push-in
+// P0 fit-to-frame 取景（fov+宽高比反推道具位）；P1 氛围层：背景板漂移/聚光主光/烟头火光噪声闪烁/
+//   火苗瞬态照明/相机微呼吸与吸气 push-in（接地光池经用户验收移除）
 // env fallback 梯位（截图验收用）：①scene.environment（现行）→②逐材质 mat.envMap=envTex →③PMREMGenerator.fromEquirectangular →④keyLight ×1.5 + 金属 emissive 微光
 import * as THREE from 'three-platformize';
 import { CigaretteMesh } from './cigaretteMesh';
@@ -8,7 +8,7 @@ import { LighterMesh } from './lighterMesh';
 import { RitualFX } from './particles';
 import { CigSpec, LighterSpec } from '../domain/types';
 import { makeEnvTexture } from './env';
-import { makeNightDriveBackdropTexture, makeGroundGlowTexture } from './textures';
+import { makeNightDriveBackdropTexture } from './textures';
 
 export class RitualStage {
   private keyLight: THREE.SpotLight;      // 仪表盘暖橙聚光（右下向上打的光池，替代无方向点光）
@@ -18,8 +18,6 @@ export class RitualStage {
   private envTex: THREE.Texture | null;   // 字段初始化器入构造函数（ES2022 类字段真机不支持）
   private backdropTex: THREE.Texture | null;
   private backdrop: THREE.Mesh;           // 深夜车窗背景板（bokeh 漂移由整片平移实现）
-  private poolTex: THREE.Texture | null;
-  private groundPool: THREE.Mesh;         // 打火机身后落地光池 + 接触影（透明面片）
   private camera: THREE.PerspectiveCamera;
   private camBaseZ: number;               // 微呼吸相机基准（fit-to-frame 依赖此距离，只做小幅偏移）
   private pushIn: number;                 // 吸气 push-in 平滑量
@@ -31,7 +29,6 @@ export class RitualStage {
   constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec, lighterSpec: LighterSpec) {
     this.envTex = null;
     this.backdropTex = null;
-    this.poolTex = null;
     this.pushIn = 0;
     this.exhaleOrigin = new THREE.Vector3();
     this.fx = new RitualFX();
@@ -101,16 +98,6 @@ export class RitualStage {
     this.lighter.group.rotation.y = -0.5;   // 略侧对镜头，露出轮/火口工作面
     scene.add(this.lighter.group);
 
-    // 落地光池：暗接触影居中、暖橙光池外圈——道具"落在被主光照亮的台面上"（面片立在道具身后免平角掠射）
-    this.poolTex = makeGroundGlowTexture();
-    this.groundPool = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.6, 1.0),
-      new THREE.MeshBasicMaterial({ map: this.poolTex, transparent: true, depthWrite: false }),
-    );
-    this.groundPool.position.set(lx + 0.03, ly + 0.30, lZ - 0.12);
-    this.groundPool.renderOrder = -0.5;
-    scene.add(this.groundPool);
-
     this.fx.addTo(scene);
   }
 
@@ -150,8 +137,6 @@ export class RitualStage {
     this.envTex = null;
     if (this.backdropTex) this.backdropTex.dispose();
     this.backdropTex = null;
-    if (this.poolTex) this.poolTex.dispose();
-    this.poolTex = null;
   }
 
   /** 吐烟方向：手指滑动向量（屏幕系 x,y → 世界系 x,y，y 翻转） */

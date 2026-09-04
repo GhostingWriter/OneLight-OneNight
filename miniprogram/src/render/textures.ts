@@ -239,22 +239,6 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
   return tex;
 }
 
-// 打火机落地光池（透明面片，立在道具身后）：中心暗接触影 + 外圈暖橙光池（主光在台面上的暗示）
-export function makeGroundGlowTexture(): THREE.Texture {
-  const c = wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 } as any);
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  g.addColorStop(0, 'rgba(0,0,0,0.50)');
-  g.addColorStop(0.38, 'rgba(8,4,2,0.28)');
-  g.addColorStop(0.68, 'rgba(255,140,60,0.07)');
-  g.addColorStop(1, 'rgba(255,140,60,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c as any);
-  tex.encoding = (THREE as any).sRGBEncoding;
-  return tex;
-}
-
 // 水松纸凹凸（配套 makeCorkTexture 的颗粒分布）：中灰底 + 明暗斑点，repeat 与彩色版一致（3×1）
 export function makeCorkBumpTexture(size?: number): THREE.Texture {
   const s = size || 64;
