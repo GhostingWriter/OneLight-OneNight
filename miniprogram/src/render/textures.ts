@@ -171,7 +171,7 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + slant, y + len); ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  // 仪表台剪影：近黑台面 + 台缘暖橙缘光（主光方向的整体暗示）
+  // 仪表台剪影：近黑台面 + 台缘冷白缘光（全场冷色调，暖光只保留给火苗/烟头）
   const dashTop = H * 0.685;
   const dash = ctx.createLinearGradient(0, dashTop, 0, H);
   dash.addColorStop(0, '#120C06');
@@ -179,9 +179,9 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
   dash.addColorStop(1, '#030201');
   ctx.fillStyle = dash; ctx.fillRect(0, dashTop, W, H - dashTop);
   const rim = ctx.createLinearGradient(0, dashTop - 14, 0, dashTop + 10);
-  rim.addColorStop(0, 'rgba(255,150,70,0)');
-  rim.addColorStop(0.5, 'rgba(255,150,70,0.26)');
-  rim.addColorStop(1, 'rgba(255,150,70,0)');
+  rim.addColorStop(0, 'rgba(165,195,245,0)');
+  rim.addColorStop(0.5, 'rgba(165,195,245,0.26)');
+  rim.addColorStop(1, 'rgba(165,195,245,0)');
   ctx.fillStyle = rim; ctx.fillRect(0, dashTop - 14, W, 24);
   const tex = new THREE.CanvasTexture(c as any);
   tex.encoding = (THREE as any).sRGBEncoding;   // 值即屏幕色：标 sRGB 防线性误读提亮

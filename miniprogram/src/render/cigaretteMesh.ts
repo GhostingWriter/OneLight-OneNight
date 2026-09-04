@@ -120,10 +120,10 @@ export class CigaretteMesh {
     ember.position.y = paperTop + 0.037;   // userData.ember 即 glowBand（火光层）
     this.ashCap.position.y = paperTop + 0.053;
 
-    // ember 呼吸（glowBand 材质）：静置 0.6+0.3sin，吸气 2.2+0.8sin（炽亮快速脉动）
+    // ember 呼吸（glowBand 材质）：冷场下火光区加亮——静置 1.0+0.4sin，吸气 3.0+1.0sin（炽亮快速脉动）
     const breathe = inhaling
-      ? 2.2 + 0.8 * Math.sin(tMs / 60)
-      : state.phase === 'burning' || state.phase === 'inhaling' ? 0.6 + 0.3 * Math.sin(tMs / 320) : 0;
+      ? 3.0 + 1.0 * Math.sin(tMs / 60)
+      : state.phase === 'burning' || state.phase === 'inhaling' ? 1.0 + 0.4 * Math.sin(tMs / 320) : 0;
     this.emberMat.emissiveIntensity = breathe;
 
     // 燃烧头四层整体显隐：只在点燃后（burning/inhaling）可见（unlit/stubbed/burnt 下隐藏）

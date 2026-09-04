@@ -1,6 +1,6 @@
-// 仪式舞台：深夜车内 —— 仪表盘暖橙聚光主光 + 车窗冷蓝补光 + 雨夜车窗背景板
+// 仪式舞台：深夜车内 —— 冷白蓝聚光主光（用户定调全场冷色调）+ 车窗冷蓝补光 + 雨夜车窗背景板
 // P0 fit-to-frame 取景（fov+宽高比反推道具位）；P1 氛围层：背景板漂移/聚光主光/烟头火光噪声闪烁/
-//   火苗瞬态照明/相机微呼吸与吸气 push-in（接地光池经用户验收移除）
+//   火苗瞬态照明/相机微呼吸与吸气 push-in（接地光池经用户验收移除）；暖色只保留给火苗/烟头火光
 // env fallback 梯位（截图验收用）：①scene.environment（现行）→②逐材质 mat.envMap=envTex →③PMREMGenerator.fromEquirectangular →④keyLight ×1.5 + 金属 emissive 微光
 import * as THREE from 'three-platformize';
 import { CigaretteMesh } from './cigaretteMesh';
@@ -32,16 +32,15 @@ export class RitualStage {
     this.pushIn = 0;
     this.exhaleOrigin = new THREE.Vector3();
     this.fx = new RitualFX();
-    scene.background = new THREE.Color(0x0a0908);
-    scene.fog = new THREE.Fog(0x0a0908, 7, 16);
-
-    this.envTex = makeEnvTexture();
+    this.envTex = makeEnvTexture(true);   // 冷调环境贴图：金属反光不带暖橙灯带（与全场冷色调一致）
     scene.environment = this.envTex;   // 金属反光来源；WebGL1 经内部 PMREM 转换（roughness 分级模糊）；老设备缺 half-float RT 时 env 退化，走文件头梯位②③④
-    scene.add(new THREE.HemisphereLight(0x3a3f52, 0x14100c, 0.35));  // 车窗冷蓝顶光
-    this.keyLight = new THREE.SpotLight(0xffa258, 3.2, 18, 0.62, 0.7, 1);   // 仪表盘暖橙聚光（legacy 单位）
+    scene.background = new THREE.Color(0x08090c);   // 冷调近黑（与雾同色）
+    scene.fog = new THREE.Fog(0x08090c, 7, 16);
+    scene.add(new THREE.HemisphereLight(0x44506a, 0x141821, 0.45));  // 车窗冷蓝顶光
+    this.keyLight = new THREE.SpotLight(0xc9daf5, 3.2, 18, 0.62, 0.7, 1);   // 冷白蓝聚光主光（用户定调全场冷色调，暖光只留给火苗/烟头）
     this.keyTarget = new THREE.Object3D();
     this.keyLight.target = this.keyTarget;
-    this.emberLight = new THREE.PointLight(0xff5a1f, 0, 6);          // 烟头火光
+    this.emberLight = new THREE.PointLight(0xff5a1f, 0, 6);          // 烟头火光（暖色是唯一暖源，冷场下更跳）
     this.flameLight = new THREE.PointLight(0xff8a3c, 0, 5);          // 火苗瞬态照明
     const rim = new THREE.DirectionalLight(0x6a86c8, 1.2);   // 冷蓝轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）
     rim.position.set(-1.5, 3, -2.5);
@@ -104,12 +103,12 @@ export class RitualStage {
   /** 每帧：燃锥火光同步（噪声闪烁）+ 火苗瞬态照明 + 背景板漂移 + 粒子更新 */
   update(dtSec: number, tMs: number, emberIntensity: number, flameLit: boolean) {
     this.emberLight.position.copy(this.cig.emberTipWorld()); // tipScratch 即取即用，copy 后失效
-    // 火光噪声闪烁：双正弦叠加近似烛光抖动（纯周期会读作"呼吸灯"）
+    // 火光噪声闪烁：双正弦叠加近似烛光抖动（纯周期会读作"呼吸灯"）；冷场下火光加亮（×5）
     const emberFlick = 0.86 + 0.10 * Math.sin(tMs * 0.017) + 0.04 * Math.sin(tMs * 0.047 + 1.1);
-    this.emberLight.intensity = emberIntensity * 3.5 * emberFlick;
+    this.emberLight.intensity = emberIntensity * 5.0 * emberFlick;
     if (flameLit) {
       this.flameLight.position.copy(this.lighter.wickWorld());
-      this.flameLight.intensity = 2.6 * (0.72 + 0.20 * Math.sin(tMs * 0.021) + 0.08 * Math.sin(tMs * 0.055 + 1.3));
+      this.flameLight.intensity = 3.6 * (0.72 + 0.20 * Math.sin(tMs * 0.021) + 0.08 * Math.sin(tMs * 0.055 + 1.3));
     } else {
       this.flameLight.intensity = 0;
     }
