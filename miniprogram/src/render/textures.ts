@@ -207,20 +207,20 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
   const W = 512, H = 1024;
   const c = wx.createOffscreenCanvas({ type: '2d', width: W, height: H } as any);
   const ctx = c.getContext('2d');
-  // 车窗夜色：顶冷蓝 → 下沉入黑（值即最终屏幕色，压得很暗只做氛围）
+  // 车窗夜色：顶冷蓝 → 地平线沉暗（第一版过暗到肉眼读不出"蓝"，这组值在近黑环境里仍可辨冷蓝）
   const sky = ctx.createLinearGradient(0, 0, 0, H * 0.7);
-  sky.addColorStop(0, '#0C1422');
-  sky.addColorStop(0.55, '#080D19');
-  sky.addColorStop(1, '#04060C');
+  sky.addColorStop(0, '#17243E');
+  sky.addColorStop(0.55, '#101B31');
+  sky.addColorStop(1, '#0A1224');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  // 对焦外的城市光斑：贴地平线一排（远处路灯），暖橙为主 + 一粒冷白；小而淡，只做点缀
+  // 对焦外的城市光斑：贴地平线一排（远处路灯），暖橙为主 + 一粒冷白
   const bokeh: Array<[number, number, number, string, number]> = [
-    [0.16, 0.60, 0.028, '255,150,70', 0.20],
-    [0.34, 0.63, 0.020, '255,170,90', 0.16],
-    [0.52, 0.59, 0.034, '255,140,60', 0.18],
-    [0.71, 0.62, 0.022, '255,160,80', 0.15],
-    [0.88, 0.58, 0.040, '255,145,65', 0.17],
-    [0.63, 0.50, 0.016, '170,195,240', 0.13],
+    [0.16, 0.60, 0.030, '255,150,70', 0.24],
+    [0.34, 0.63, 0.022, '255,170,90', 0.19],
+    [0.52, 0.59, 0.038, '255,140,60', 0.22],
+    [0.71, 0.62, 0.024, '255,160,80', 0.18],
+    [0.88, 0.58, 0.045, '255,145,65', 0.21],
+    [0.63, 0.50, 0.018, '170,195,240', 0.17],
   ];
   for (let i = 0; i < bokeh.length; i++) {
     const b = bokeh[i];
@@ -231,12 +231,12 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(b[0] * W, b[1] * H, b[2] * W, 0, 6.283); ctx.fill();
   }
-  // 玻璃雨痕：细竖微斜水路，极淡（存在感低于光斑）
-  ctx.globalAlpha = 0.05;
-  ctx.strokeStyle = '#7C93C4'; ctx.lineWidth = 1;
-  for (let i = 0; i < 14; i++) {
+  // 玻璃雨痕：细竖微斜水路（0.12 alpha：近黑环境里可辨但不抢戏）
+  ctx.globalAlpha = 0.12;
+  ctx.strokeStyle = '#93ABDB'; ctx.lineWidth = 1;
+  for (let i = 0; i < 20; i++) {
     const x = Math.random() * W, y = Math.random() * H * 0.5;
-    const len = 16 + Math.random() * 40, slant = (Math.random() - 0.5) * 6;
+    const len = 26 + Math.random() * 54, slant = (Math.random() - 0.5) * 6;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + slant, y + len); ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -249,7 +249,7 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
   ctx.fillStyle = dash; ctx.fillRect(0, dashTop, W, H - dashTop);
   const rim = ctx.createLinearGradient(0, dashTop - 14, 0, dashTop + 10);
   rim.addColorStop(0, 'rgba(255,150,70,0)');
-  rim.addColorStop(0.5, 'rgba(255,150,70,0.24)');
+  rim.addColorStop(0.5, 'rgba(255,150,70,0.26)');
   rim.addColorStop(1, 'rgba(255,150,70,0)');
   ctx.fillStyle = rim; ctx.fillRect(0, dashTop - 14, W, 24);
   const tex = new THREE.CanvasTexture(c as any);

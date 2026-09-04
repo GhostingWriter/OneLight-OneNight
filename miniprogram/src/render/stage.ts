@@ -50,12 +50,13 @@ export class RitualStage {
     rim.position.set(-1.5, 3, -2.5);
     scene.add(this.keyLight, this.keyTarget, this.emberLight, this.flameLight, rim);
 
-    // —— P1 氛围层：深夜车窗背景板（自发光不受灯光，雾给它距离感）——
-    // 面片 7×7 远大于取景需求（半高 3.26@z=-2.5），漂移振幅 0.16 不会露边
+    // —— P1 氛围层：深夜车窗背景板（自发光不受灯光）——
+    // 面片 7×7 远大于取景需求（半高 3.26@z=-2.5），漂移振幅 0.16 不会露边；
+    // fog 关闭：场景雾在其深度约吃 17% 亮度，冷蓝夜色/雨痕会被压回不可辨
     this.backdropTex = makeNightDriveBackdropTexture();
     this.backdrop = new THREE.Mesh(
       new THREE.PlaneGeometry(7, 7),
-      new THREE.MeshBasicMaterial({ map: this.backdropTex, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: this.backdropTex, depthWrite: false, fog: false }),
     );
     this.backdrop.position.set(0, 0, -2.5);
     this.backdrop.renderOrder = -1;
