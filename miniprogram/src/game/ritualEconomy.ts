@@ -5,7 +5,12 @@ import { ensureSettled, store } from './context';
 import { useQuota } from '../domain/quota';
 import { consumeCig } from '../domain/inventory';
 
+// 开发放量开关：true = 每日一支的配额限制与库存消耗全部短路（开发期频繁测试用）。
+// 上线前必须改回 false，否则正式用户不受每日一支限制。
+export const DEV_UNLIMITED_SMOKING = true;
+
 export async function consumeQuotaForRitual(cigId: string): Promise<boolean> {
+  if (DEV_UNLIMITED_SMOKING) return true;   // 放量：不扣配额/库存、不写档
   const save = await ensureSettled();
   if (cigId === 'baiqiao') {
     const quota = useQuota(save.quota, Date.now());

@@ -2,6 +2,7 @@
 import { ensureSettled, store } from '../../src/game/context';
 import { preloadSfx, setSoundOn } from '../../src/game/audio';
 import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
+import { DEV_UNLIMITED_SMOKING } from '../../src/game/ritualEconomy';
 import { PackStage, acquireCanvas } from '../../src/render/packStage';
 
 Page({
@@ -25,7 +26,7 @@ Page({
     const activeLighter = d.inventory.lighters.find((l) => l.specId === d.inventory.activeLighterId);
     const lighterDead = activeLighter ? (activeLighter.dead || activeLighter.oil <= 0 || activeLighter.flint <= 0) : false;
     this.setData({
-      quotaLeft: d.quota.dayUsed ? 0 : 1,
+      quotaLeft: DEV_UNLIMITED_SMOKING ? 1 : (d.quota.dayUsed ? 0 : 1),
       tickets: d.quota.tickets,
       streak: d.quota.restraintStreak,
       buttCount: d.ashtray.length,
@@ -35,8 +36,8 @@ Page({
       activeLighterId: d.inventory.activeLighterId,
       activeLighterName: lighterById(d.inventory.activeLighterId).name + (lighterDead ? '（没火了）' : ''),
       soundOn: d.settings.soundOn,
-      canStart: !d.quota.dayUsed && stockOk && d.ageConfirmed,
-      dayUsed: d.quota.dayUsed,
+      canStart: (DEV_UNLIMITED_SMOKING || !d.quota.dayUsed) && stockOk && d.ageConfirmed,
+      dayUsed: d.quota.dayUsed && !DEV_UNLIMITED_SMOKING,   // 开发放量时 UI 不显示"今日已用"态
       ageConfirmed: d.ageConfirmed,
     });
     setSoundOn(d.settings.soundOn);

@@ -5,7 +5,7 @@ import { Director } from '../../src/game/director';
 import { classify, isStationary, TouchSample } from '../../src/game/gesture';
 import { sfx, preloadSfx, unloadSfx } from '../../src/game/audio';
 import { ensureSettled, store } from '../../src/game/context';
-import { consumeQuotaForRitual } from '../../src/game/ritualEconomy';
+import { consumeQuotaForRitual, DEV_UNLIMITED_SMOKING } from '../../src/game/ritualEconomy';
 import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
 import { newLighter } from '../../src/domain/lighter';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
@@ -38,9 +38,12 @@ Page({
     const save = await ensureSettled();
     const cigId = (query.cigId as string) || save.inventory.activeCigId;
     // 入场只校验资格；真正扣配额/库存发生在点燃瞬间（SMOKE，烟支着火），未点燃退出不扣
-    const allowed = cigId === 'baiqiao'
-      ? !save.quota.dayUsed
-      : (save.inventory.cigCounts[cigId] || 0) > 0;
+    // 开发放量开关打开时资格校验全短路（开发期频繁测试）
+    const allowed = DEV_UNLIMITED_SMOKING
+      ? true
+      : (cigId === 'baiqiao'
+          ? !save.quota.dayUsed
+          : (save.inventory.cigCounts[cigId] || 0) > 0);
     if (!allowed) {
       wx.showToast({ title: cigId === 'baiqiao' ? '今天的额度用完了' : '库存里没有这支烟', icon: 'none' });
       setTimeout(() => wx.navigateBack(), 800);
