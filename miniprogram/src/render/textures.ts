@@ -42,7 +42,8 @@ export function makeCorkTexture(tint: string, size?: number): THREE.Texture {
   return t;
 }
 
-// 烟团：多个错位半透明模糊圆叠出絮状内部结构（sideStream/exhale 共用）
+// 烟团：多个错位半透明模糊圆叠出絮状内部结构（sideStream/exhale 共用）。
+// 最外圈先铺一层大半径极淡晕边：粒子在 max 点尺寸时圆盘外缘软过渡，不读作"实心圆"
 export function makeSmokePuffTexture(): THREE.Texture {
   const c = wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 } as any);
   const ctx = c.getContext('2d');
@@ -52,6 +53,7 @@ export function makeSmokePuffTexture(): THREE.Texture {
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
   };
+  blob(64, 64, 63, 0.14);   // 外晕边：盖住内部絮团的硬边缘
   blob(64, 64, 60, 0.30); blob(46, 58, 34, 0.34); blob(80, 52, 30, 0.30); blob(62, 84, 28, 0.26);
   const tex = new THREE.CanvasTexture(c as any);
   return tex;
@@ -194,5 +196,114 @@ export function makeFlakeTexture(): THREE.Texture {
   }
   const t = new THREE.CanvasTexture(c as any);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 1);
+  return t;
+}
+
+// 深夜车窗背景板（仪式页氛围层）：上 2/3 车窗——冷蓝夜色 + 远处路灯 bokeh 光斑 + 玻璃雨痕；
+// 下 1/3 仪表台剪影 + 台缘一线暖橙缘光。MeshBasicMaterial 使用（不受灯光影响，暗度可预测），
+// 光斑漂移由舞台平移整块面片实现（振幅远小于面片出画余量）。
+// 贴图必须标 sRGB：仪式页走 sRGB 输出管线，不标会被当线性色整体提亮成"蓝傍晚"（实拍踩过）
+export function makeNightDriveBackdropTexture(): THREE.Texture {
+  const W = 512, H = 1024;
+  const c = wx.createOffscreenCanvas({ type: '2d', width: W, height: H } as any);
+  const ctx = c.getContext('2d');
+  // 车窗夜色：顶冷蓝 → 下沉入黑（值即最终屏幕色，压得很暗只做氛围）
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.7);
+  sky.addColorStop(0, '#0C1422');
+  sky.addColorStop(0.55, '#080D19');
+  sky.addColorStop(1, '#04060C');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // 对焦外的城市光斑：贴地平线一排（远处路灯），暖橙为主 + 一粒冷白；小而淡，只做点缀
+  const bokeh: Array<[number, number, number, string, number]> = [
+    [0.16, 0.60, 0.028, '255,150,70', 0.20],
+    [0.34, 0.63, 0.020, '255,170,90', 0.16],
+    [0.52, 0.59, 0.034, '255,140,60', 0.18],
+    [0.71, 0.62, 0.022, '255,160,80', 0.15],
+    [0.88, 0.58, 0.040, '255,145,65', 0.17],
+    [0.63, 0.50, 0.016, '170,195,240', 0.13],
+  ];
+  for (let i = 0; i < bokeh.length; i++) {
+    const b = bokeh[i];
+    const g = ctx.createRadialGradient(b[0] * W, b[1] * H, 0, b[0] * W, b[1] * H, b[2] * W);
+    g.addColorStop(0, 'rgba(' + b[3] + ',' + b[4] + ')');
+    g.addColorStop(0.55, 'rgba(' + b[3] + ',' + b[4] * 0.45 + ')');
+    g.addColorStop(1, 'rgba(' + b[3] + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(b[0] * W, b[1] * H, b[2] * W, 0, 6.283); ctx.fill();
+  }
+  // 玻璃雨痕：细竖微斜水路，极淡（存在感低于光斑）
+  ctx.globalAlpha = 0.05;
+  ctx.strokeStyle = '#7C93C4'; ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * W, y = Math.random() * H * 0.5;
+    const len = 16 + Math.random() * 40, slant = (Math.random() - 0.5) * 6;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + slant, y + len); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // 仪表台剪影：近黑台面 + 台缘暖橙缘光（主光方向的整体暗示）
+  const dashTop = H * 0.685;
+  const dash = ctx.createLinearGradient(0, dashTop, 0, H);
+  dash.addColorStop(0, '#120C06');
+  dash.addColorStop(0.18, '#090604');
+  dash.addColorStop(1, '#030201');
+  ctx.fillStyle = dash; ctx.fillRect(0, dashTop, W, H - dashTop);
+  const rim = ctx.createLinearGradient(0, dashTop - 14, 0, dashTop + 10);
+  rim.addColorStop(0, 'rgba(255,150,70,0)');
+  rim.addColorStop(0.5, 'rgba(255,150,70,0.24)');
+  rim.addColorStop(1, 'rgba(255,150,70,0)');
+  ctx.fillStyle = rim; ctx.fillRect(0, dashTop - 14, W, 24);
+  const tex = new THREE.CanvasTexture(c as any);
+  tex.encoding = (THREE as any).sRGBEncoding;   // 值即屏幕色：标 sRGB 防线性误读提亮
+  return tex;
+}
+
+// 打火机落地光池（透明面片，立在道具身后）：中心暗接触影 + 外圈暖橙光池（主光在台面上的暗示）
+export function makeGroundGlowTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 } as any);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(0,0,0,0.50)');
+  g.addColorStop(0.38, 'rgba(8,4,2,0.28)');
+  g.addColorStop(0.68, 'rgba(255,140,60,0.07)');
+  g.addColorStop(1, 'rgba(255,140,60,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c as any);
+  tex.encoding = (THREE as any).sRGBEncoding;
+  return tex;
+}
+
+// 水松纸凹凸（配套 makeCorkTexture 的颗粒分布）：中灰底 + 明暗斑点，repeat 与彩色版一致（3×1）
+export function makeCorkBumpTexture(size?: number): THREE.Texture {
+  const s = size || 64;
+  const c = wx.createOffscreenCanvas({ type: '2d', width: s, height: s } as any);
+  const ctx = c.getContext('2d');
+  ctx.scale(s / 64, s / 64);
+  ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 0.5;
+  const dots = 260 * (s / 64) * (s / 64);
+  for (let i = 0; i < dots; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? '#B0B0B0' : '#404040';
+    ctx.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  return t;
+}
+
+// 烟纸罗纹凹凸（配套 makePaperTexture 的横向罗纹）：明暗成对的横细纹，repeat 同步（1×6）。
+// 对比度压低（#909090/#707070）：特写+SSAA 下高对比 1px 纹会出斜向摩尔纹（实拍踩过）
+export function makePaperBumpTexture(size?: number): THREE.Texture {
+  const s = size || 64;
+  const c = wx.createOffscreenCanvas({ type: '2d', width: s, height: s } as any);
+  const ctx = c.getContext('2d');
+  ctx.scale(s / 64, s / 64);
+  ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y += 3) {
+    ctx.fillStyle = '#909090'; ctx.fillRect(0, y, 64, 1);
+    ctx.fillStyle = '#707070'; ctx.fillRect(0, y + 1, 64, 1);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 6);
   return t;
 }

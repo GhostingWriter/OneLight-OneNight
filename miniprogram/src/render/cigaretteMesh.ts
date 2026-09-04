@@ -6,7 +6,7 @@
 import * as THREE from 'three-platformize';
 import { CigSpec } from '../domain/types';
 import { CigState } from '../domain/cigarette';
-import { makeCorkTexture, makeCrackedAshTexture, makeFlakeTexture, makePaperTexture, makeAshCapTexture, makeCharTexture, makeGlowGradientTexture } from './textures';
+import { makeCorkTexture, makeCorkBumpTexture, makeCrackedAshTexture, makeFlakeTexture, makePaperTexture, makePaperBumpTexture, makeAshCapTexture, makeCharTexture, makeGlowGradientTexture } from './textures';
 
 export class CigaretteMesh {
   group: THREE.Group;                     // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
@@ -28,12 +28,20 @@ export class CigaretteMesh {
     this.ashRings = [];
     this.tipScratch = new THREE.Vector3();
     const paperLen = 0.72, filterLen = 0.28;
-    // ① 滤嘴：水松纸贴图自带 tint（spec.filterColor），不再叠 color；特写主角用 128 高清版
-    const filterMat = new THREE.MeshStandardMaterial({ map: makeCorkTexture(spec.filterColor, 128), roughness: 0.9 });
-    // ② 接装纸金圈：metalness 0.9 吃 scene.environment 反光，成为滤嘴/烟纸交界的"烫金水线"
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0xC9A24B, metalness: 0.9, roughness: 0.35 });
-    // ③ 烟纸：纯白罗纹贴图（差异化留给滤嘴），特写主角用 256 高清版
-    const paperMat = new THREE.MeshStandardMaterial({ map: makePaperTexture(256), roughness: 0.6 });
+    // ① 滤嘴：水松纸贴图自带 tint（spec.filterColor）+ 凹凸斑点（map/bump 同源颗粒），特写主角用 256 高清版
+    const filterMat = new THREE.MeshStandardMaterial({
+      map: makeCorkTexture(spec.filterColor, 256),
+      bumpMap: makeCorkBumpTexture(128), bumpScale: 0.018,
+      roughness: 0.9,
+    });
+    // ② 接装纸金圈：metalness 0.9 吃 scene.environment 反光（envMapIntensity 提一档更"烫金"），成为滤嘴/烟纸交界的"烫金水线"
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xC9A24B, metalness: 0.9, roughness: 0.35, envMapIntensity: 1.35 });
+    // ③ 烟纸：纯白罗纹贴图（差异化留给滤嘴）+ 横向罗纹凹凸（低对比防摩尔纹），特写主角用 256 高清版
+    const paperMat = new THREE.MeshStandardMaterial({
+      map: makePaperTexture(256),
+      bumpMap: makePaperBumpTexture(128), bumpScale: 0.005,
+      roughness: 0.6,
+    });
 
     this.emberMat = new THREE.MeshStandardMaterial({
       color: 0x1a0d08, emissive: 0xff6200, emissiveIntensity: 0.0, roughness: 1,

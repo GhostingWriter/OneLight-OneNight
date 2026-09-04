@@ -109,6 +109,7 @@ Page({
     engine.start((dt, t) => {
       director.frame(dt);
       stage.cig.update(director.cig, director.inhaling, t);
+      stage.updateCamera(dt, t, director.inhaling);   // 微呼吸 + 吸气 push-in（只动相机不改取景）
 
       if (director.lighterLit) stage.fx.emitFlame(stage.lighter.wickWorld(), dt);
       const emberTip = stage.cig.emberTipWorld();
@@ -116,7 +117,7 @@ Page({
         stage.fx.emitSideStream(emberTip, dt);
       }
       const glow = (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') ? (director.inhaling ? 1.4 : 0.5) : 0;
-      stage.update(dt, t, glow);
+      stage.update(dt, t, glow, director.lighterLit);   // lighterLit：火苗瞬态照亮烟纸/机身
 
       // HUD 燃烧状态节流同步（0.5s 一次，严禁每帧 setData）
       this.hudAcc += dt;
@@ -130,8 +131,9 @@ Page({
         });
       }
     }, () => {
-      // 性能看门狗降档：关超采样保帧率，粒子尺寸基准随缓冲高度同步
+      // 性能看门狗降档：关超采样保帧率 + 粒子发射率减半，尺寸基准随缓冲高度同步
       engine.applyBufferScale(tier.dpr, 1);
+      stage.fx.setPower(0.5);
       stage.fx.setSizeFactor(canvas.height * 0.5);
     });
   },
