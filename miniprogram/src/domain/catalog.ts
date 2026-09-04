@@ -5,7 +5,7 @@ export const CIGARETTES: CigSpec[] = [
   {
     id: 'baiqiao', name: '白桥', rarity: 'common', ticketCost: 0,
     burnMinutes: 6, puffAccel: 8, ashSegments: 4,
-    smokeDensity: 0.4, smokeTint: [0.82, 0.84, 0.88], filterColor: '#e8d9b8',
+    smokeDensity: 0.4, smokeTint: [0.82, 0.84, 0.88], filterColor: '#6b4d92',   // 深紫罗兰滤嘴（用户参考截图定色，偏浅被否过一次）
     blurb: '便利店的桥头堡，没有惊喜也没有背叛。每日配额默认款。',
   },
   {

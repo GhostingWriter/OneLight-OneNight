@@ -31,12 +31,12 @@ export class RitualFX {
     });
     this.flame = new ParticleSystem({
       max: 220, blending: THREE.AdditiveBlending,
-      colorA: 0xfff0b8, colorB: 0xf0431a, opacity: 0.95,   // 高温色：白炽芯→偏红焰边（用户定调）
+      colorA: 0xfff0b8, colorB: 0xff8226, opacity: 0.95,   // 高温色：白炽芯→亮橙焰边（对齐参考截图余烬色）
       scaleStart: 11, scaleEnd: 3, turbulence: 0.05, gravity: 0.3,
     });
     this.sparks = new ParticleSystem({
       max: 90, blending: THREE.AdditiveBlending,
-      colorA: 0xffe9a8, colorB: 0xf0602a, opacity: 0.95,
+      colorA: 0xffe9a8, colorB: 0xff9040, opacity: 0.95,
       scaleStart: 5, scaleEnd: 1, turbulence: 0.15, gravity: 0.6,
     });
     this.ash = new ParticleSystem({
