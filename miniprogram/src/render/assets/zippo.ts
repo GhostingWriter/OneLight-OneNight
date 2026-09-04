@@ -1,0 +1,307 @@
+// 镀铬竹影（zippo 式煤油机）v3：拉丝钢壳 + 铰链翻盖 + 冲压内胆（防风孔烟囱/火石轮/黄铜火石管）
+// 参照用户实拍：闭盖=整机拉丝铬钢、竹枝蚀刻跨盖缝连续分布、缝线清晰；开盖=内胆升起、翻盖后仰 ~112°
+// 结构命名契约：wheel（火石轮）、wick（火焰锚点）、lid（翻盖组）、insert（内胆组）——LighterMesh 按名解析
+// 坐标系：组原点=机底中心，Y 向上，+Z 朝镜头（正面）。闭盖总高 1.32（身 0.84 + 盖 0.48）
+import * as THREE from 'three-platformize';
+import { roundedBoxGeometry, makeKnurlTexture } from '../geo';
+import { makeEnvTexture } from '../env';
+
+const CASE_W = 0.80;     // 机宽（X）
+const CASE_T = 0.28;     // 机厚（Z）：侧边圆角半径 0.125≈半厚，截面近"圆背矩形"
+const CASE_R = 0.125;
+const BEVEL = 0.022;     // 盖/底缘倒角
+const BODY_H = 0.84;     // 下壳高（缝线位）
+const LID_H = 0.48;      // 上盖高
+const RISE = 0.24;       // 开盖时内胆升出量（闭盖态烟囱整体藏进下壳，避免穿模）
+
+// 圆角矩形轮廓路径（XY 平面、居中、逆时针）
+function roundedRectPath(p: any, w: number, h: number, r: number) {
+  const hw = w / 2, hh = h / 2;
+  p.moveTo(-hw + r, -hh);
+  p.lineTo(hw - r, -hh);
+  p.absarc(hw - r, -hh + r, r, -Math.PI / 2, 0, false);
+  p.lineTo(hw, hh - r);
+  p.absarc(hw - r, hh - r, r, 0, Math.PI / 2, false);
+  p.lineTo(-hw + r, hh);
+  p.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI, false);
+  p.lineTo(-hw, -hh + r);
+  p.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5, false);
+}
+
+// 立式壳体几何：圆角矩形截面（宽×厚）沿 Y 挤出。Extrude 中段会被 bevelSize 向外扩，
+// 预收缩 bs 后中段恰为名义截面；rotateX(-π/2) 把挤出向转为 +Y，底面落在 y=0
+function caseGeometry(w: number, t: number, height: number): THREE.ExtrudeGeometry {
+  const bs = BEVEL;
+  const shape = new THREE.Shape();
+  roundedRectPath(shape, w - 2 * bs, t - 2 * bs, Math.max(0.01, CASE_R - bs));
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: height - 2 * bs,
+    bevelEnabled: true, bevelThickness: bs, bevelSize: bs, bevelSegments: 3, curveSegments: 10,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, bs, 0);
+  return geo;
+}
+
+// 拉丝铬钢：竖细纹（roughnessMap；材质唯一贴图，r133 单 uvTransform 走它自己）
+function makeBrushedTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 64, height: 64 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#9c9c9c'; ctx.fillRect(0, 0, 64, 64);
+  for (let x = 0; x < 64; x += 2) {
+    ctx.fillStyle = x % 4 === 0 ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.15)';
+    ctx.fillRect(x, 0, 1, 64);
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(10, 20);   // 微晶拉丝：纹距小于屏上可辨密度，只留缎面光泽不留条纹
+  return t;
+}
+
+// 防风孔 alphaMap：每格 2×2 白圆（白=透孔）。烟囱 UV 为世界单位，repeat 定孔阵密度
+function makeHolesTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 } as any);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#fff';
+  const spots = [32, 96];
+  for (let i = 0; i < spots.length; i++) {
+    for (let j = 0; j < spots.length; j++) {
+      ctx.beginPath(); ctx.arc(spots[i], spots[j], 6, 0, 6.283); ctx.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c as any);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(7, 10);
+  return t;
+}
+
+// 竹枝蚀刻贴花：先画 256×512 整幅（自下而上跨盖缝连续），再裁出下壳幅（底 311px）
+// 与上盖幅（顶 180px）——闭盖时两段竹枝在缝线处视觉连续，开盖随盖分开（同实拍）
+// px/world=409.6（256px=0.625 世界宽），下壳幅 0.625×0.76、上盖幅 0.625×0.44
+function makeBambooTextures(): { bodyTex: THREE.Texture; lidTex: THREE.Texture } {
+  const W = 256, H = 512;
+  const c = wx.createOffscreenCanvas({ type: '2d', width: W, height: H } as any);
+  const ctx = c.getContext('2d');
+
+  const ink = 'rgba(38,41,46,0.78)';
+  const shine = 'rgba(238,242,246,0.16)';
+
+  const leaf = (x: number, y: number, len: number, ang: number) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.5, -len * 0.15, len, 0);
+    ctx.quadraticCurveTo(len * 0.5, len * 0.15, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // 竹竿：分段圆头窄条 + 节环，lean 为整体微倾（canvas y 向下，自底向上画）
+  const stalk = (x: number, yBase: number, yTop: number, w: number, lean: number) => {
+    ctx.save(); ctx.translate(x, yBase); ctx.rotate(lean);
+    const segs = Math.max(3, Math.round((yBase - yTop) / 62));
+    const segH = (yBase - yTop) / segs;
+    for (let i = 0; i < segs; i++) {
+      const bot = -i * segH - 2;
+      const top = -(i + 1) * segH + 5;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, bot); ctx.lineTo(-w / 2, top + w / 2);
+      ctx.arc(0, top + w / 2, w / 2, Math.PI, 0, false);
+      ctx.lineTo(w / 2, bot); ctx.arc(0, bot, w / 2, 0, Math.PI, false);
+      ctx.fill();
+      ctx.fillRect(-w / 2 - 2, bot, w + 4, 3.5);   // 节环略宽出竿身
+    }
+    ctx.restore();
+  };
+
+  // 叶簇：绕节点扇形展开的披针叶（角度向下垂坠）
+  const cluster = (x: number, y: number, baseAng: number, n: number, len: number) => {
+    for (let i = 0; i < n; i++) {
+      const ang = baseAng + (i - (n - 1) / 2) * 0.42;
+      leaf(x, y, len * (0.72 + 0.28 * ((i * 7) % 4) / 3), ang);
+    }
+  };
+
+  const paint = (color: string, dx: number, dy: number) => {
+    ctx.fillStyle = color;
+    ctx.save(); ctx.translate(dx, dy);
+    // 主竿（左，贯穿全幅）+ 次竿（右，半高）
+    stalk(64, 506, 56, 13, 0.045);
+    stalk(138, 506, 168, 10, -0.05);
+    // 节上分枝与叶簇（坐标对齐竿身节点，手工布点保证构图）
+    cluster(70, 448, 2.75, 3, 52);    // 主竿下部右伸叶
+    cluster(58, 386, 0.45, 3, 46);    // 左伸微垂
+    cluster(76, 318, 2.9, 4, 56);
+    cluster(64, 250, 0.3, 3, 44);
+    cluster(84, 190, 2.7, 3, 50);
+    cluster(142, 380, 2.8, 3, 48);    // 次竿叶
+    cluster(132, 262, 0.35, 3, 42);
+    cluster(146, 200, 2.9, 2, 40);
+    // 竿顶几片立叶
+    cluster(60, 66, 4.1, 3, 44);
+    cluster(150, 176, 3.9, 2, 38);
+    ctx.restore();
+  };
+  paint(shine, 1.6, 1.6);   // 刻痕受光边高光（先偏移白、再叠深灰=蚀刻立体感）
+  paint(ink, 0, 0);
+
+  const bodyC = wx.createOffscreenCanvas({ type: '2d', width: W, height: 311 } as any);
+  bodyC.getContext('2d').drawImage(c as any, 0, H - 311, W, 311, 0, 0, W, 311);
+  const lidC = wx.createOffscreenCanvas({ type: '2d', width: W, height: 180 } as any);
+  lidC.getContext('2d').drawImage(c as any, 0, 0, W, 180, 0, 0, W, 180);
+
+  const mk = (cc: any): THREE.Texture => {
+    const t = new THREE.CanvasTexture(cc as any);
+    t.encoding = (THREE as any).sRGBEncoding;   // 颜色贴图：值即屏幕色，不标会被线性误读
+    return t;
+  };
+  return { bodyTex: mk(bodyC), lidTex: mk(lidC) };
+}
+
+// 蚀刻贴花材质：深灰+降粗糙度（刻痕比铬面毛），抬 0.006 防共面闪烁，不写深度防透明排序毛刺
+function makeDecalMaterial(tex: THREE.Texture): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    map: tex, transparent: true, depthWrite: false,
+    roughness: 0.8, metalness: 0.4,
+  });
+}
+
+export function createZippo(): THREE.Group {
+  const g = new THREE.Group();
+
+  // 钢材挂中性冷调 env：暖橙车内 env 会把 metalness=1 的镜面整体染成金铜（首版实测），
+  // 冷调 env 反射读作铬钢、暖意由场景灯提供；黄铜件不挂，保留暖 env 的金色（黄铜信使的"芯"）
+  const steelEnv = makeEnvTexture(true);
+
+  const brushed = makeBrushedTexture();
+  const chrome = new THREE.MeshStandardMaterial({
+    color: 0xD9DCE1, metalness: 1.0, roughness: 0.34, roughnessMap: brushed, envMap: steelEnv,
+    envMapIntensity: 1.15,
+  });
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0xBFC3CA, metalness: 1.0, roughness: 0.46, roughnessMap: brushed, envMap: steelEnv,
+  });
+  const gunmetal = new THREE.MeshStandardMaterial({
+    color: 0x33363B, metalness: 1.0, roughness: 0.36, envMap: steelEnv,
+    bumpMap: makeKnurlTexture(), bumpScale: 0.5,
+  });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xC0955A, metalness: 1.0, roughness: 0.4 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x24262A, metalness: 0.9, roughness: 0.55 });
+
+  // —— 下壳 ——
+  const body = new THREE.Mesh(caseGeometry(CASE_W, CASE_T, BODY_H), chrome);
+  body.name = 'body';
+  g.add(body);
+
+  // 缝线：缝位一圈略外扩的深色薄环（实拍上下壳接缝的读感来源）
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(CASE_W + 0.008, 0.016, CASE_T + 0.008), dark);
+  seam.position.y = BODY_H - 0.002;
+  g.add(seam);
+
+  // 铰链销：缝位后侧一根横圆柱（真实机铰链微微凸出壳背）
+  const hingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 10), steel);
+  hingePin.rotation.z = Math.PI / 2;
+  hingePin.position.set(0, BODY_H, -(CASE_T / 2) - 0.02);
+  g.add(hingePin);
+
+  // —— 翻盖：组原点=铰链（缝位背面），壳体子件前移回机身中线，开盖绕铰链后仰 ——
+  const lid = new THREE.Group();
+  lid.name = 'lid';
+  lid.position.set(0, BODY_H, -(CASE_T / 2) - 0.02);
+  const lidShell = new THREE.Mesh(caseGeometry(CASE_W, CASE_T, LID_H), chrome);
+  lidShell.position.set(0, 0, CASE_T / 2 + 0.02);
+  lid.add(lidShell);
+  g.add(lid);
+
+  // —— 内胆组（开盖态坐标；闭盖整体下沉 RISE 藏进下壳）——
+  const insert = new THREE.Group();
+  insert.name = 'insert';
+
+  // 内胆体：黄铜冲压件（铬壳黄铜芯，实拍内胆呈暖黄铜色）
+  const plate = new THREE.Mesh(roundedBoxGeometry(0.60, 0.56, 0.17, 0.05), brass);
+  plate.position.y = 0.52;
+  insert.add(plate);
+
+  // 防风烟囱：圆角矩形空筒（Extrude 带孔 Shape），alphaTest 真镂空孔阵，双面看穿
+  const tubeShape = new THREE.Shape();
+  roundedRectPath(tubeShape, 0.26, 0.13, 0.045);
+  const tubeHole = new THREE.Path();
+  roundedRectPath(tubeHole, 0.20, 0.075, 0.03);
+  tubeShape.holes.push(tubeHole);
+  const tubeGeo = new THREE.ExtrudeGeometry(tubeShape, {
+    depth: 0.208, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006,
+    bevelSegments: 2, curveSegments: 8,
+  });
+  tubeGeo.rotateX(-Math.PI / 2);
+  tubeGeo.translate(0, 0.806, 0);
+  const chimney = new THREE.Mesh(tubeGeo, new THREE.MeshStandardMaterial({
+    color: 0xAEB3BB, metalness: 1.0, roughness: 0.44, envMap: steelEnv,
+    alphaMap: makeHolesTexture(), alphaTest: 0.5, side: THREE.DoubleSide,
+  }));
+  chimney.name = 'chimney';
+  insert.add(chimney);
+
+  // 筒内暗芯：孔阵透过看到的是暗影而非亮内壁（否则读作白网），也近似真实烟囱内的阴影
+  const coreShadow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.19, 0.20, 0.07),
+    new THREE.MeshBasicMaterial({ color: 0x0B0A09 })
+  );
+  coreShadow.position.y = 0.905;
+  insert.add(coreShadow);
+
+  // 烟囱顶板：盖住筒口环（孔阵贴图会在顶/底环面穿孔，底被内胆面板挡住、顶用板封）
+  const cap = new THREE.Mesh(roundedBoxGeometry(0.30, 0.018, 0.155, 0.005), steel);
+  cap.position.y = 1.024;
+  insert.add(cap);
+
+  // 火石轮：轮轴沿 X（rotation.z=π/2，strike 自旋契约同 bluebox），右肩探出烟囱
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.05, 20), gunmetal);
+  wheel.rotation.z = Math.PI / 2;
+  wheel.position.set(0.16, 0.945, 0);
+  wheel.name = 'wheel';
+  insert.add(wheel);
+
+  // 火石管（黄铜）+ 管顶火石螺丝帽：轮后方
+  const flintTube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.10, 10), brass);
+  flintTube.position.set(0.16, 0.87, -0.048);
+  insert.add(flintTube);
+  const flintCap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 8), brass);
+  flintCap.position.set(0.16, 0.925, -0.048);
+  insert.add(flintCap);
+
+  // 棉芯：烟囱中孔穿出（顶探出 ~0.09，火苗坐在筒口上沿，同实拍）；名字 wick = 火焰锚点
+  const wick = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 0.06, 8),
+    new THREE.MeshStandardMaterial({ color: 0xE8E2D0, roughness: 0.95 })
+  );
+  wick.position.set(0, 1.08, 0);
+  wick.name = 'wick';
+  insert.add(wick);
+  const wickTip = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 0.01, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2A2118, roughness: 1 })
+  );
+  wickTip.position.set(0, 1.113, 0);
+  insert.add(wickTip);
+
+  // 打火杆（cam）：内胆面板前左侧的小钢片（实拍烟囱左前的杠杆读感）
+  const cam = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.014), steel);
+  cam.position.set(-0.105, 0.815, 0.058);
+  cam.rotation.z = 0.08;
+  insert.add(cam);
+
+  insert.position.y = -RISE;   // 构造即闭盖态：烟囱/轮/芯全藏进下壳
+  g.add(insert);
+
+  // —— 竹枝蚀刻贴花：下壳幅贴正面，上盖幅挂进 lid 组随盖开合 ——
+  const bamboo = makeBambooTextures();
+  const bodyDecal = new THREE.Mesh(new THREE.PlaneGeometry(0.625, 0.76), makeDecalMaterial(bamboo.bodyTex));
+  bodyDecal.position.set(0, 0.435, CASE_T / 2 + 0.006);
+  g.add(bodyDecal);
+  const lidDecal = new THREE.Mesh(new THREE.PlaneGeometry(0.625, 0.44), makeDecalMaterial(bamboo.lidTex));
+  lidDecal.position.set(0, 0.25, CASE_T + 0.026);   // 0.306 组内 - 铰链偏移 0.16 = 世界 0.146（壳面+0.006）
+  lid.add(lidDecal);
+
+  return g;
+}

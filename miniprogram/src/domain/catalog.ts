@@ -31,7 +31,7 @@ export const LIGHTERS: LighterSpec[] = [
   {
     id: 'brass', name: '黄铜信使', kind: 'kerosene', ticketCost: 7,
     maxStrikes: 0, windImmune: true,
-    blurb: '煤油防风机，开盖一声叮。油窗在侧面，油要自己看着加。',
+    blurb: '铬钢竹刻壳，黄铜芯。翻盖一声叮，防风孔里那簇火不怕车窗漏风。',
   },
 ];
 

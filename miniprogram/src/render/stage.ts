@@ -88,15 +88,15 @@ export class RitualStage {
     this.exhaleOrigin.set(0, cigY - 0.25, cigZ - 0.6);   // 吐烟点沿用旧相对位（烟中段前下方）
 
     // 打火机（配角）：右下三分点、整体入画（右/下缘各留 ≥5%/8% 屏宽/高），z 略近于烟支保体量；
-    // 资产原始包围盒（bluebox 高 1.40×宽 0.40 / brass 高 1.92×宽 0.96 含外伸轮）→ 缩放后换算锚点
+    // 资产原始包围盒（bluebox 高 1.40×宽 0.40 / zippo 高 1.32×宽 0.80，原点=机底中心）→ 缩放后换算锚点
     this.lighter = new LighterMesh(lighterSpec);
-    const lScale = lighterSpec.kind === 'kerosene' ? 0.40 : 0.55;
+    const lScale = lighterSpec.kind === 'kerosene' ? 0.55 : 0.55;
     this.lighter.group.scale.setScalar(lScale);
     const lZ = 2.6;
     const lHalfW = tanHalf * (camZ - lZ) * aspect;
     const lHalfH = tanHalf * (camZ - lZ);
-    const bMinY = lighterSpec.kind === 'kerosene' ? -0.93 : -0.55;   // 原点在机身后：底缘为负
-    const bHalfW = lighterSpec.kind === 'kerosene' ? 0.56 : 0.20;
+    const bMinY = lighterSpec.kind === 'kerosene' ? 0 : -0.55;      // 原点在机身后：底缘为负
+    const bHalfW = lighterSpec.kind === 'kerosene' ? 0.40 : 0.20;
     const sHalfW = bHalfW * lScale * 1.35;   // ×1.35：侧转 -0.5rad 的投影展宽 + 安全余量
     const lx = Math.min(lHalfW * 0.40, lHalfW * 0.90 - sHalfW);   // 先按右三分线摆，宽机压边距时右移钳制
     const ly = -lHalfH * 0.84 - bMinY * lScale;   // 机底缘贴 8% 屏高的下边距线

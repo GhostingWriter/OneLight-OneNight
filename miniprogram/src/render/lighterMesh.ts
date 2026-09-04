@@ -1,29 +1,41 @@
 // 打火机行为封装：统一暴露 wheel/wick 世界坐标与击打反馈动画
 import * as THREE from 'three-platformize';
 import { createBluebox } from './assets/bluebox';
-import { createBrassCourier } from './assets/brassCourier';
+import { createZippo } from './assets/zippo';
 import { LighterSpec } from '../domain/types';
+
+const LID_OPEN_ANGLE = -1.95;   // zippo 后仰 ~112°（实拍参考：盖翻过竖直略下垂）
+const INSERT_RISE = 0.24;       // 开盖时内胆升出量（与 zippo.ts 资产 RISE 对齐）
 
 export class LighterMesh {
   group: THREE.Group;
   private wheel: THREE.Object3D | undefined;
   private lid: THREE.Object3D | undefined;
+  private insert: THREE.Object3D | undefined;
   private strikeAnim: number;   // 搓轮旋转剩余动画量
   // wheelWorld/wickWorld 每帧调用，复用同一 scratch 避免 GC（同 CigaretteMesh.tipScratch 模式）
   // 返回引用会被后续调用改写——调用方不得持有
   private wScratch: THREE.Vector3;
   private wickAnchor: THREE.Object3D | undefined; // wick/chimney 火焰锚点构造期一次解析（免每帧 getObjectByName 树遍历）
   private anchorWarned: boolean; // 锚点缺失只告警一次（fallback 每帧调用，不刷屏）
+  private lidAngle: number;     // 翻盖当前角（0=关，负=开）：真机禁类字段，全部入构造函数
+  private lidTarget: number;
+  private insSlide: number;     // 内胆当前升出量（zippo 专属：开盖先升胆后甩盖，闭盖反向）
+  private insTarget: number;
 
   constructor(spec: LighterSpec) {
-    // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
     this.strikeAnim = 0;
     this.wScratch = new THREE.Vector3();
     this.anchorWarned = false;
-    this.group = spec.id === 'brass' ? createBrassCourier() : createBluebox();
+    this.lidAngle = 0;
+    this.lidTarget = 0;
+    this.insSlide = 0;
+    this.insTarget = 0;
+    this.group = spec.id === 'brass' ? createZippo() : createBluebox();
     this.group.scale.setScalar(0.9);
     this.wheel = this.group.getObjectByName('wheel');
     this.lid = this.group.getObjectByName('lid');
+    this.insert = this.group.getObjectByName('insert');
     // 火焰锚点：wick 优先、chimney 兜底（Object3D 恒真值，|| 语义与 ?? 等价且真机安全）
     this.wickAnchor = this.group.getObjectByName('wick') || this.group.getObjectByName('chimney');
   }
@@ -31,9 +43,10 @@ export class LighterMesh {
   /** 搓轮手势：每次击打调用，轮子快转 240° 衰减 */
   onStrike() { this.strikeAnim = 1; }
 
-  /** 上盖开（煤油机）：false 关 / true 开 */
+  /** 上盖开（煤油机）：false 关 / true 开。角度交给 update 缓动——瞬跳会读作穿模闪变 */
   setLidOpen(open: boolean) {
-    if (this.lid) this.lid.rotation.x = open ? -Math.PI * 0.55 : 0;
+    this.lidTarget = open ? LID_OPEN_ANGLE : 0;
+    this.insTarget = open ? INSERT_RISE : 0;
   }
 
   update(dtSec: number) {
@@ -44,6 +57,17 @@ export class LighterMesh {
       // ω = strikeAnim·42 且 strikeAnim 以 5/s 衰减 → 0.2s 内积分 42·0.1 = 4.2 rad ≈ 240°，兑现 onStrike 文档
       this.wheel.rotation.x += dtSec * this.strikeAnim * 42;
       this.strikeAnim = Math.max(0, this.strikeAnim - dtSec * 5);
+    }
+    // 开合缓动：内胆指数趋近快一档（15/s vs 10/s）——升胆先于甩盖，烟囱躲开翻盖扫掠轨迹防穿模
+    if (this.insert && this.insSlide !== this.insTarget) {
+      this.insSlide += (this.insTarget - this.insSlide) * Math.min(1, dtSec * 15);
+      if (Math.abs(this.insTarget - this.insSlide) < 0.004) this.insSlide = this.insTarget;
+      this.insert.position.y = this.insSlide - INSERT_RISE;   // 资产构造即闭盖态（-RISE），滑移量叠加其上
+    }
+    if (this.lid && this.lidAngle !== this.lidTarget) {
+      this.lidAngle += (this.lidTarget - this.lidAngle) * Math.min(1, dtSec * 10);
+      if (Math.abs(this.lidTarget - this.lidAngle) < 0.01) this.lidAngle = this.lidTarget;
+      this.lid.rotation.x = this.lidAngle;
     }
   }
 
