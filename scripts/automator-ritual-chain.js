@@ -101,17 +101,17 @@ async function hintOf(page) {
     await sleep(400);
     console.log('[still SMOKE?]', JSON.stringify(await hintOf(page)));
 
-    // SMOKE → STUB：下滑（dy>120）
-    await gl.touchstart({ touches: [{ identifier: 0, x: 200, y: 200 }], changedTouches: [{ identifier: 0, x: 200, y: 200 }], timeStamp: 5000 });
-    await gl.touchmove({ touches: [{ identifier: 0, x: 200, y: 420 }], changedTouches: [{ identifier: 0, x: 200, y: 420 }], timeStamp: 5100 });
-    await gl.touchend({ touches: [], changedTouches: [{ identifier: 0, x: 200, y: 400 }], timeStamp: 5150 });
+    // SMOKE → STUB：下滑（dy>120）。clientX/clientY 必带：合成事件缺省坐标被补 0，classify 判 flick 导致 STUB 进不去
+    await gl.touchstart({ touches: [{ identifier: 0, x: 200, y: 200, clientX: 200, clientY: 200 }], changedTouches: [{ identifier: 0, x: 200, y: 200, clientX: 200, clientY: 200 }], timeStamp: 5000 });
+    await gl.touchmove({ touches: [{ identifier: 0, x: 200, y: 420, clientX: 200, clientY: 420 }], changedTouches: [{ identifier: 0, x: 200, y: 420, clientX: 200, clientY: 420 }], timeStamp: 5100 });
+    await gl.touchend({ touches: [], changedTouches: [{ identifier: 0, x: 200, y: 400, clientX: 200, clientY: 400 }], timeStamp: 5150 });
     await sleep(400);
     console.log('[STUB?]', JSON.stringify(await hintOf(page)));
 
     // STUB → 按住掐灭
-    await gl.touchstart({ touches: [{ identifier: 0, x: 200, y: 300 }], changedTouches: [{ identifier: 0, x: 200, y: 300 }], timeStamp: 6000 });
+    await gl.touchstart({ touches: [{ identifier: 0, x: 200, y: 300, clientX: 200, clientY: 300 }], changedTouches: [{ identifier: 0, x: 200, y: 300, clientX: 200, clientY: 300 }], timeStamp: 6000 });
     await sleep(700);
-    await gl.touchend({ touches: [], changedTouches: [{ identifier: 0, x: 200, y: 300 }], timeStamp: 6700 });
+    await gl.touchend({ touches: [], changedTouches: [{ identifier: 0, x: 200, y: 300, clientX: 200, clientY: 300 }], timeStamp: 6700 });
     await sleep(500);
     console.log('[ARCHIVE?]', JSON.stringify(await hintOf(page)));
 

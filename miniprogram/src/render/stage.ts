@@ -12,12 +12,14 @@ export class RitualStage {
   private keyLight: THREE.PointLight;
   private emberLight: THREE.PointLight;   // 随燃锥明暗的火光
   private envTex: THREE.Texture | null;   // 字段初始化器入构造函数（ES2022 类字段真机不支持）
+  exhaleOrigin: THREE.Vector3;            // 吐烟发射点：随取景布局算出，ritual 层不再写死坐标
   cig: CigaretteMesh;
   lighter: LighterMesh;
   fx: RitualFX;
 
-  constructor(scene: THREE.Scene, cigSpec: CigSpec, lighterSpec: LighterSpec) {
+  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec, lighterSpec: LighterSpec) {
     this.envTex = null;
+    this.exhaleOrigin = new THREE.Vector3();
     this.fx = new RitualFX();
     scene.background = new THREE.Color(0x0a0908);
     scene.fog = new THREE.Fog(0x0a0908, 7, 16);
@@ -26,25 +28,44 @@ export class RitualStage {
     scene.environment = this.envTex;   // 金属反光来源；WebGL1 经内部 PMREM 转换（roughness 分级模糊）；老设备缺 half-float RT 时 env 退化，走文件头梯位②③④
     scene.add(new THREE.HemisphereLight(0x3a3f52, 0x14100c, 0.35));  // 车窗冷蓝顶光
     this.keyLight = new THREE.PointLight(0xffa258, 3, 18);           // 仪表盘暖橙（legacy 单位（physicallyCorrectLights=false），1~3 常规区间）
-    this.keyLight.position.set(2.2, -1.4, 2.5);
     this.emberLight = new THREE.PointLight(0xff5a1f, 0, 6);          // 烟头火光
-    const rim = new THREE.DirectionalLight(0x6a86c8, 1.2);   // 冷蓝轮廓光（后上）
+    const rim = new THREE.DirectionalLight(0x6a86c8, 1.2);   // 冷蓝轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）
     rim.position.set(-1.5, 3, -2.5);
     scene.add(this.keyLight, this.emberLight, rim);
 
-    this.cig = new CigaretteMesh(cigSpec);
-    // 取景：烟整根入画居中（原点在滤嘴底端、向上长 1.0；d≈2.9 处半高≈1.08，
-    // 顶 y=0.65 留出 HUD 顶部空间，底 -0.35 安全入画）
-    this.cig.group.position.set(0, -0.35, 3.1);
-    scene.add(this.cig.group);
+    // —— fit-to-frame 取景：由 fov + 画布宽高比反推道具位置，替换逐机型调参的魔法数 ——
+    // 竖屏下纵向边界由垂直 fov 唯一决定（与机型无关），横向按 aspect 求半宽，两档机型通吃
+    const tanHalf = Math.tan(camera.fov * Math.PI / 360);   // tan(fov/2)
+    const aspect = camera.aspect;
+    const camZ = camera.position.z;
 
+    // 烟支（主角）：目标占屏高 ~33%（原 ~45% 顶天出画），顶留白 17% 避让 HUD 大字，底部留白给打火机/提示区
+    const CIG_VIS_H = 1.06;   // 烟支全长 1.0 + 燃烧头外露余量
+    const cigDepth = CIG_VIS_H / 0.33 / 2 / tanHalf;
+    const cigZ = camZ - cigDepth;
+    const halfH = tanHalf * cigDepth;
+    const cigY = halfH * (1 - 0.17 * 2) - CIG_VIS_H;   // 烟尖 y → 顶留白恰为 17% 屏高
+    this.cig = new CigaretteMesh(cigSpec);
+    this.cig.group.position.set(0, cigY, cigZ);
+    scene.add(this.cig.group);
+    // 主光随台面走：与烟支的相对几何保持构造期调好的光位（点光按系平移）
+    this.keyLight.position.set(2.2, cigY - 1.05, cigZ - 0.6);
+    this.exhaleOrigin.set(0, cigY - 0.25, cigZ - 0.6);   // 吐烟点沿用旧相对位（烟中段前下方）
+
+    // 打火机（配角）：右下三分点、整体入画（右/下缘各留 ≥5%/8% 屏宽/高），z 略近于烟支保体量；
+    // 资产原始包围盒（bluebox 高 1.40×宽 0.40 / brass 高 1.92×宽 0.96 含外伸轮）→ 缩放后换算锚点
     this.lighter = new LighterMesh(lighterSpec);
-    // 配角比例：打火机按类型缩放（bluebox 全高 1.08 / brass 全高 1.92），右下切入、底缘允许出画
-    this.lighter.group.scale.setScalar(lighterSpec.kind === 'kerosene' ? 0.40 : 0.55);
-    const lighterPos = lighterSpec.kind === 'kerosene'
-      ? new THREE.Vector3(-0.14, -0.80, 3.3)   // 黄铜（×0.40≈0.77 高）：烟囱/轮工作端在画面左下
-      : new THREE.Vector3(0.45, -0.72, 3.3);   // 蓝盒（×0.55≈0.59 高）：整体入画，居右下
-    this.lighter.group.position.copy(lighterPos);
+    const lScale = lighterSpec.kind === 'kerosene' ? 0.40 : 0.55;
+    this.lighter.group.scale.setScalar(lScale);
+    const lZ = 2.6;
+    const lHalfW = tanHalf * (camZ - lZ) * aspect;
+    const lHalfH = tanHalf * (camZ - lZ);
+    const bMinY = lighterSpec.kind === 'kerosene' ? -0.93 : -0.55;   // 原点在机身后：底缘为负
+    const bHalfW = lighterSpec.kind === 'kerosene' ? 0.56 : 0.20;
+    const sHalfW = bHalfW * lScale * 1.35;   // ×1.35：侧转 -0.5rad 的投影展宽 + 安全余量
+    const lx = Math.min(lHalfW * 0.40, lHalfW * 0.90 - sHalfW);   // 先按右三分线摆，宽机压边距时右移钳制
+    const ly = -lHalfH * 0.84 - bMinY * lScale;   // 机底缘贴 8% 屏高的下边距线
+    this.lighter.group.position.set(lx, ly, lZ);
     this.lighter.group.rotation.y = -0.5;   // 略侧对镜头，露出轮/火口工作面
     scene.add(this.lighter.group);
 

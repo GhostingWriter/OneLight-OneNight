@@ -28,12 +28,12 @@ export class CigaretteMesh {
     this.ashRings = [];
     this.tipScratch = new THREE.Vector3();
     const paperLen = 0.72, filterLen = 0.28;
-    // ① 滤嘴：水松纸贴图自带 tint（spec.filterColor），不再叠 color
-    const filterMat = new THREE.MeshStandardMaterial({ map: makeCorkTexture(spec.filterColor), roughness: 0.9 });
+    // ① 滤嘴：水松纸贴图自带 tint（spec.filterColor），不再叠 color；特写主角用 128 高清版
+    const filterMat = new THREE.MeshStandardMaterial({ map: makeCorkTexture(spec.filterColor, 128), roughness: 0.9 });
     // ② 接装纸金圈：metalness 0.9 吃 scene.environment 反光，成为滤嘴/烟纸交界的"烫金水线"
     const bandMat = new THREE.MeshStandardMaterial({ color: 0xC9A24B, metalness: 0.9, roughness: 0.35 });
-    // ③ 烟纸：纯白罗纹贴图（差异化留给滤嘴），粗糙度降低让暖光下出白色高光、读作"白"而非"米黄"
-    const paperMat = new THREE.MeshStandardMaterial({ map: makePaperTexture(), roughness: 0.6 });
+    // ③ 烟纸：纯白罗纹贴图（差异化留给滤嘴），特写主角用 256 高清版
+    const paperMat = new THREE.MeshStandardMaterial({ map: makePaperTexture(256), roughness: 0.6 });
 
     this.emberMat = new THREE.MeshStandardMaterial({
       color: 0x1a0d08, emissive: 0xff6200, emissiveIntensity: 0.0, roughness: 1,

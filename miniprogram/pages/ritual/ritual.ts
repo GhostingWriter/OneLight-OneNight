@@ -1,5 +1,4 @@
 // 仪式页完整版：手势 → 导演 → 舞台/粒子/音效 → 存档
-import * as THREE from 'three-platformize';
 import { Engine, acquireWebglCanvas } from '../../src/render/engine';
 import { RitualStage } from '../../src/render/stage';
 import { Director } from '../../src/game/director';
@@ -84,10 +83,16 @@ Page({
     }
     if (this.destroyed) return;
     let engine: Engine, stage: RitualStage, director: Director;
+    const tier = { dpr: 2, ssaa: 1 };   // try 外可见（性能降档回调在 start 处引用）
     try {
       engine = new Engine(canvas);
-      stage = new RitualStage(engine.scene, cigSpec, lighterSpec);
-      stage.fx.setSizeFactor(canvas.height * 0.5);
+      // 画质管线对齐首页 pack 舞台（sRGB+ACES 治发灰发白）；全屏页按机型走 SSAA 梯位（低配自动让路）
+      engine.setupQualityPipeline(1.15);
+      const t = engine.pickFullscreenQuality();
+      tier.dpr = t.dpr; tier.ssaa = t.ssaa;
+      engine.applyBufferScale(tier.dpr, tier.ssaa);
+      stage = new RitualStage(engine.scene, engine.camera, cigSpec, lighterSpec);
+      stage.fx.setSizeFactor(canvas.height * 0.5);   // 粒子尺寸基准跟缓冲高度（SSAA/降档后重设）
       director = new Director({
         cigSpec, lighterSpec, initialLighter,
         onHint: (text) => this.setData({ hint: text }),
@@ -124,6 +129,10 @@ Page({
           ashPct: Math.min(100, Math.round((cig.ashSegments / (cigSpec.ashSegments || 1)) * 100)),
         });
       }
+    }, () => {
+      // 性能看门狗降档：关超采样保帧率，粒子尺寸基准随缓冲高度同步
+      engine.applyBufferScale(tier.dpr, 1);
+      stage.fx.setSizeFactor(canvas.height * 0.5);
     });
   },
 
@@ -181,7 +190,7 @@ Page({
       const lit = d.cig.phase === 'burning' || d.cig.phase === 'inhaling';
       if (lit && this.cigSpec) {
         const dir = RitualStage.swipeToDir(g.dx, g.dy);
-        st.fx.emitExhale(new THREE.Vector3(0, -0.6, 2.5), dir, this.cigSpec, 1);
+        st.fx.emitExhale(st.exhaleOrigin, dir, this.cigSpec, 1);
         sfx.exhale();
       }
       d.onGesture(g);   // 无论是否点着都交给导演（dy>120 → STUB 路径依赖于此）

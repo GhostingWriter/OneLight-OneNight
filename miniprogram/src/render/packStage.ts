@@ -174,13 +174,8 @@ export class PackStage {
     this.engine = new Engine(canvasNode, width, height, 3);   // 小画布 DPR 上探 3：道具特写不吃糊
     // 透明画布：显式清成全透明黑（wx webgl 上下文对 alpha 属性支持不稳，必须显式压 clearAlpha）
     this.engine.renderer.setClearColor(0x000000, 0);
-    // sRGB 输出管线：贴图标 sRGB、颜色转线性，出口编码回 sRGB——亮部不再线性发白发灰
-    this.engine.renderer.outputEncoding = (THREE as any).sRGBEncoding;
-    // ACES 胶片色调映射：高光柔和过渡、暗部更有层次（精致感的对比来源）
-    this.engine.renderer.toneMapping = (THREE as any).ACESFilmicToneMapping;
-    this.engine.renderer.toneMappingExposure = 1.15;
-    // 斜视角掠射角的贴图清晰度：各向异性过滤拉满
-    this.maxAniso = this.engine.renderer.capabilities.getMaxAnisotropy();
+    // 画质管线走 engine 共用实现（sRGB 输出 + ACES 色调映射 + 各向异性拉满），行为与原内联三行一致
+    this.maxAniso = this.engine.setupQualityPipeline(1.15);
     // 超采样 SSAA×2：渲染缓冲在 DPR 之上再翻倍，合成器降采样回画布 CSS 尺寸（场景小，GPU 扛得住）
     this.engine.renderer.setSize(width * 2, height * 2, false);
     // 取景：略俯视看进盒口，视线目标压向盒身（pack 整体居中、盒底与接地晕完整入画不裁边）

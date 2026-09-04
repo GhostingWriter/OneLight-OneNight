@@ -6,10 +6,10 @@ import { roundedBoxGeometry, makeKnurlTexture } from '../geo';
 export function createBluebox(): THREE.Group {
   const g = new THREE.Group();
 
-  // 内胆：白色塑料，顶端橙色内衬（透明壳下隐约可见——一次性打火机的灵魂细节）
+  // 内胆：白色塑料（压暗让蓝壳主导配色），顶端橙色内衬（透明壳下隐约可见——一次性打火机的灵魂细节）
   const core = new THREE.Mesh(
     roundedBoxGeometry(0.30, 0.98, 0.16, 0.05),
-    new THREE.MeshStandardMaterial({ color: 0xEDEAE2, roughness: 0.6 })
+    new THREE.MeshStandardMaterial({ color: 0xC9C3B6, roughness: 0.65 })
   );
   core.position.y = -0.06;
   const coreTop = new THREE.Mesh(
@@ -18,12 +18,13 @@ export function createBluebox(): THREE.Group {
   );
   coreTop.position.y = 0.42;
 
-  // 外壳：半透明蓝聚酯，粗糙度低（高光沿倒角流动）
+  // 外壳：半透明蓝聚酯——透明度 + 微蓝自发光（拟半透材质的透光感），暖橙主光下保住"蓝盒"身份
   const shell = new THREE.Mesh(
     roundedBoxGeometry(0.40, 1.08, 0.22, 0.06),
     new THREE.MeshStandardMaterial({
-      color: 0x2E5CB8, roughness: 0.22, metalness: 0.0,
-      transparent: true, opacity: 0.55, depthWrite: false,
+      color: 0x24509E, roughness: 0.22, metalness: 0.0,
+      emissive: 0x0D2A66, emissiveIntensity: 0.35,
+      transparent: true, opacity: 0.72, depthWrite: false,
     })
   );
   shell.name = 'body';
