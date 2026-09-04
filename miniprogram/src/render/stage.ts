@@ -68,14 +68,15 @@ export class RitualStage {
     const aspect = camera.aspect;
     const camZ = camera.position.z;
 
-    // 烟支（主角）：加长版 1.25（用户定调：向下生长，第一版 1.5 过长回调）——
-    // 烟尖钉在顶部 17% 留白处，底缘留 8%，由总长反推取景深度
+    // 烟支（主角）：可见长度显式控占屏 60%（用户两轮回调：1.5 占屏 75% 过长；此前改 CIG_LEN
+    // 不生效的根因=旧公式由边距反推深度，长度变化被相机后撤完全抵消），烟尖钉顶 17% 留白、向下生长
     const CIG_LEN = 1.25;
-    const halfHCig = CIG_LEN / (1 - 0.17 - 0.08) / 2;   // 屏幕半高（世界单位）
+    const CIG_SCREEN_FRACTION = 0.60;
+    const halfHCig = CIG_LEN / CIG_SCREEN_FRACTION / 2;   // 屏幕半高（世界单位）
     const cigDepth = halfHCig / tanHalf;
     const cigZ = camZ - cigDepth;
-    const tipY = halfHCig * (1 - 0.17 * 2);             // 烟尖 y → 顶留白恰为 17% 屏高
-    const cigY = tipY - CIG_LEN;                        // 组原点在滤嘴底端，烟自原点向上长到烟尖
+    const tipY = halfHCig * (1 - 0.17 * 2);               // 烟尖 y → 顶留白恰为 17% 屏高
+    const cigY = tipY - CIG_LEN;                          // 组原点在滤嘴底端，烟自原点向上长到烟尖
     this.cig = new CigaretteMesh(cigSpec);
     this.cig.group.position.set(0, cigY, cigZ);
     scene.add(this.cig.group);
