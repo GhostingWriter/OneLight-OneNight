@@ -80,7 +80,7 @@ docs/screenshots/ui-revamp/         # 新：每个任务的验收截图
 - [ ] **Step 2: 起自动化并截基线**
 
 ```bash
-"D:/programming/微信web开发者工具/cli.bat" auto --project "D:/Zcode workspace/smoke-miniprogram/miniprogram" --auto-port 9420 &
+"D:/programming/微信web开发者工具/cli.bat" auto --project "D:/Zcode workspace/smoke-miniprogram" --auto-port 9420 &
 sleep 8
 node scripts/automator-verify.js   # 已有脚本：进仪式页+截图+console 报错收集
 ```
