@@ -155,14 +155,21 @@ export function makeNightDriveBackdropTexture(): THREE.Texture {
   const W = 512, H = 1024;
   const c = wx.createOffscreenCanvas({ type: '2d', width: W, height: H } as any);
   const ctx = c.getContext('2d');
-  // 环境渐变：上暖暗棕 → 下沉入黑
+  // 环境渐变：上暖暗棕 → 下沉入黑（整体压暗，靠主体后方光晕做明暗对比）
   const sky = ctx.createLinearGradient(0, 0, 0, H * 0.7);
-  sky.addColorStop(0, '#241A10');
-  sky.addColorStop(0.55, '#191009');
-  sky.addColorStop(1, '#0E0906');
+  sky.addColorStop(0, '#1B130C');
+  sky.addColorStop(0.55, '#120C07');
+  sky.addColorStop(1, '#0A0705');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // 主体后方柔光晕：烟支居屏幕中上，其身后一团暖棕光晕把主体从暗背景里"托"出来（棚拍余光的暗示）
+  const halo = ctx.createRadialGradient(W * 0.5, H * 0.40, 0, W * 0.5, H * 0.40, W * 0.52);
+  halo.addColorStop(0, 'rgba(150,108,62,0.20)');
+  halo.addColorStop(0.55, 'rgba(120,85,48,0.10)');
+  halo.addColorStop(1, 'rgba(120,85,48,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(W * 0.5, H * 0.40, W * 0.52, 0, 6.283); ctx.fill();
   // 玻璃雨痕：细竖微斜水路（暖灰，融入暗棕环境）
-  ctx.globalAlpha = 0.10;
+  ctx.globalAlpha = 0.08;
   ctx.strokeStyle = '#D7BEA5'; ctx.lineWidth = 1;
   for (let i = 0; i < 20; i++) {
     const x = Math.random() * W, y = Math.random() * H * 0.5;

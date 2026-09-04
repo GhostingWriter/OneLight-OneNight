@@ -42,34 +42,34 @@ export class CigaretteMesh {
     });
     this.emberMat.name = 'ember';
 
-    this.paper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, paperLen, 20), paperMat);
+    this.paper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, paperLen, 48), paperMat);
     this.paper.position.y = filterLen + paperLen / 2;   // 相对 paperGroup（锚点=滤嘴顶）
 
     // 金圈：骑在滤嘴顶与烟纸交界（y = filterLen + 0.015，高 0.03），半径略小于滤嘴、略大于烟纸
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0565, 0.0565, 0.03, 20), bandMat);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0565, 0.0565, 0.03, 48), bandMat);
     band.position.y = filterLen + 0.015;
 
     // —— 燃烧头四层（自下而上堆叠，总高 0.06；中心 y 由 update() 按 paperTop 定位）——
     // ① 干纸过渡带（原"撕纸锯齿"层改光滑）：纸顶棕色调，无 alpha 镂空
     const burnEdge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0545, 0.0545, 0.012, 20),
+      new THREE.CylinderGeometry(0.0545, 0.0545, 0.012, 32),
       new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7a5632).convertSRGBToLinear(), roughness: 1 }),
     );
     // ② 红黑未燃尽层：棕→暗红黑平滑渐变（低 emissive 阴燃）
     const charBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.053, 0.053, 0.016, 20),
+      new THREE.CylinderGeometry(0.053, 0.053, 0.016, 32),
       new THREE.MeshStandardMaterial({ map: makeCharTexture(), roughness: 0.9, emissive: 0x3A0E00, emissiveIntensity: 0.35 }),
     );
     // ③ 火光层 glowBand：炽亮橙红燃烧界面——emissiveMap 纵向亮度渐变（顶亮底暗），呼吸走 emberMat
     const glowBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0515, 0.0515, 0.018, 20),
+      new THREE.CylinderGeometry(0.0515, 0.0515, 0.018, 32),
       this.emberMat,
     );
     this.emberMat.emissiveMap = makeGlowGradientTexture();
 
     // ④ ashCap：光滑灰帽——平滑灰渐变 + 底部火光暖渗，顶缘平直无锯齿无断口
     this.ashCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.047, 0.014, 20),
+      new THREE.CylinderGeometry(0.05, 0.047, 0.014, 32),
       new THREE.MeshStandardMaterial({ map: makeAshTipTexture(), roughness: 1 }),
     );
 
@@ -78,7 +78,7 @@ export class CigaretteMesh {
     this.paperGroup.add(this.paper, band, this.headGroup);
     this.paperGroup.userData = { paperLen, filterLen, ember: glowBand };
 
-    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, filterLen, 20), filterMat);
+    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, filterLen, 48), filterMat);
     filter.position.y = filterLen / 2;
 
     // 烟灰环：龟裂烟灰贴图 + 双色 tint——近燃烧界面前 1/3 亮（0xD8D2C4），其余灰深（0xB9B4A8）；
@@ -88,7 +88,7 @@ export class CigaretteMesh {
     const lightCount = Math.ceil(spec.ashSegments / 3);
     for (let i = 0; i < spec.ashSegments; i++) {
       const ring = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.058, 0.058, 0.11, 16),
+        new THREE.CylinderGeometry(0.058, 0.058, 0.11, 32),
         i < lightCount ? ashLightMat : ashDarkMat,
       );
       ring.visible = false;

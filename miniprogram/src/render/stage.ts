@@ -11,8 +11,9 @@ import { makeEnvTexture } from './env';
 import { makeNightDriveBackdropTexture } from './textures';
 
 export class RitualStage {
-  private keyLight: THREE.SpotLight;      // 仪表盘暖橙聚光（右下向上打的光池，替代无方向点光）
-  private keyTarget: THREE.Object3D;      // 聚光瞄准点（入射指向烟支）
+  private keyLight: THREE.SpotLight;      // 前上方柔光主光（上亮下暗的柔和纵向渐变，产品棚拍布光）
+  private keyTarget: THREE.Object3D;      // 聚光瞄准点（入射指向烟身）
+  private fillLight: THREE.PointLight;    // 左侧弱补光（开阴影，避免单光源的"塑料硬阴影"）
   private emberLight: THREE.PointLight;   // 随燃锥明暗的火光
   private flameLight: THREE.PointLight;   // 打火机火苗瞬态照明（点燃期间照亮烟纸/机身）
   private envTex: THREE.Texture | null;   // 字段初始化器入构造函数（ES2022 类字段真机不支持）
@@ -37,14 +38,15 @@ export class RitualStage {
     this.envTex = makeEnvTexture();   // 暖调环境贴图（金属反光带回微暖；冷调变体 makeEnvTexture(true) 弃用）
     scene.environment = this.envTex;   // 金属反光来源；WebGL1 经内部 PMREM 转换（roughness 分级模糊）；老设备缺 half-float RT 时 env 退化，走文件头梯位②③④
     scene.add(new THREE.HemisphereLight(0x4a4136, 0x161009, 0.4));   // 暖暗环境补光（低强度，只提暗部不抢火光）
-    this.keyLight = new THREE.SpotLight(0xffdcae, 3.0, 18, 0.62, 0.7, 1);   // 柔和暖白聚光主光（参考截图：暖暗场里烟身受柔暖光，非高饱和橙）
+    this.keyLight = new THREE.SpotLight(0xffe4c4, 3.2, 18, 0.75, 0.9, 1);   // 柔和暖白聚光（大半影=软光，参考截图的上柔光渐变）
     this.keyTarget = new THREE.Object3D();
     this.keyLight.target = this.keyTarget;
+    this.fillLight = new THREE.PointLight(0xd8c2aa, 0.55, 12);   // 左侧弱补光
     this.emberLight = new THREE.PointLight(0xff3a12, 0, 6);          // 烟头火光（偏红高温色）
     this.flameLight = new THREE.PointLight(0xf5501e, 0, 5);          // 火苗瞬态照明（偏红高温色）
     const rim = new THREE.DirectionalLight(0x9a8570, 1.0);   // 暖灰轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）
     rim.position.set(-1.5, 3, -2.5);
-    scene.add(this.keyLight, this.keyTarget, this.emberLight, this.flameLight, rim);
+    scene.add(this.keyLight, this.keyTarget, this.fillLight, this.emberLight, this.flameLight, rim);
 
     // —— P1 氛围层：深夜车窗背景板（自发光不受灯光）——
     // 面片 7×7 远大于取景需求（半高 3.26@z=-2.5），漂移振幅 0.16 不会露边；
@@ -75,9 +77,10 @@ export class RitualStage {
     this.cig = new CigaretteMesh(cigSpec);
     this.cig.group.position.set(0, cigY, cigZ);
     scene.add(this.cig.group);
-    // 主光随台面走：与烟支的相对几何保持构造期调好的光位（聚光位置换系平移，瞄准点压在烟身）
-    this.keyLight.position.set(2.2, cigY - 1.05, cigZ - 0.6);
-    this.keyTarget.position.set(0, cigY + 0.3, cigZ);
+    // 主光随台面走：前上方往下的棚拍柔光（烟身上亮下暗的纵向渐变）；补光从左开阴影
+    this.keyLight.position.set(1.6, cigY + 1.7, cigZ + 1.3);
+    this.keyTarget.position.set(0, cigY + 0.35, cigZ);
+    this.fillLight.position.set(-2.2, cigY + 0.2, cigZ + 1.2);
     this.exhaleOrigin.set(0, cigY - 0.25, cigZ - 0.6);   // 吐烟点沿用旧相对位（烟中段前下方）
 
     // 打火机（配角）：右下三分点、整体入画（右/下缘各留 ≥5%/8% 屏宽/高），z 略近于烟支保体量；
