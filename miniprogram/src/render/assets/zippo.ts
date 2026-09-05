@@ -212,9 +212,8 @@ export function createZippo(): THREE.Group {
   body.name = 'body';
   g.add(body);
 
-  // 缝线：缝位一圈深色哑光细环。宽度只比壳体发丝级外扩——顶面一旦反光/超宽，
-  // 开盖俯视会读作"夹在盖与机身之间的板"（用户实拍反馈的分层矩形之一）
-  const seam = new THREE.Mesh(new THREE.BoxGeometry(CASE_W + 0.002, 0.012, CASE_T + 0.002),
+  // 缝线：缝位一圈深色哑光细环，与壳体齐平内嵌（外扩会在开盖俯视时出露成"超出的深色边"）
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(CASE_W - 0.004, 0.010, CASE_T - 0.004),
     new THREE.MeshStandardMaterial({ color: 0x17181B, metalness: 0.4, roughness: 0.9 }));
   seam.position.y = BODY_H - 0.002;
   g.add(seam);
@@ -232,11 +231,11 @@ export function createZippo(): THREE.Group {
   const lidShell = new THREE.Mesh(caseGeometry(CASE_W, CASE_T, LID_H), chrome);
   lidShell.position.set(CASE_W / 2, 0, 0);
   lid.add(lidShell);
-  // 内盖衬板：开盖后盖底朝上正对俯视相机，铬色底盖会被暖光染成"夹层的板"（用户实拍反馈）。
-  // 真实机内侧是烤蓝暗色——全幅盖住盖底，与外表面背靠背，读作同一片盖的正反两面
-  const lidInner = new THREE.Mesh(new THREE.BoxGeometry(0.798, 0.008, 0.278),
+  // 内盖衬板：开盖后盖底朝上正对俯视相机，铬色底盖被暖光照出"白条"（用户实拍反馈）。
+  // 真实机内侧是烤蓝暗色——衬板比盖底四周各外扩 0.001，把铬色底盖完全包死不露白
+  const lidInner = new THREE.Mesh(new THREE.BoxGeometry(0.802, 0.01, 0.282),
     new THREE.MeshStandardMaterial({ color: 0x17181B, metalness: 0.5, roughness: 0.9 }));
-  lidInner.position.set(CASE_W / 2, -0.004, 0);
+  lidInner.position.set(CASE_W / 2, -0.005, 0);
   lid.add(lidInner);
   g.add(lid);
 

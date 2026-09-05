@@ -4,9 +4,7 @@ import { createBluebox } from './assets/bluebox';
 import { createZippo } from './assets/zippo';
 import { LighterSpec } from '../domain/types';
 
-const LID_OPEN_ANGLE = 0.95;    // 绕左棱铰链逆时针翻开 ~54°（照片为半开档位：盖立起左倾）
-const CASE_LEAN = 0.45;         // 开盖时整机随盖向左联动倾 ~26°——实拍中"盖立起"的读感来自手持倾斜，
-                                // 正对俯视相机下不倾会读作托盘罩顶（v9-v11 三轮实拍定位）
+const LID_OPEN_ANGLE = 0.95;    // 绕左棱铰链逆时针翻开 ~54°（用户定稿：只翻盖，机身保持不倾）
 const INSERT_RISE = 0.24;       // 开盖时内胆升出量（与 zippo.ts 资产 RISE 对齐）
 
 export class LighterMesh {
@@ -69,9 +67,7 @@ export class LighterMesh {
     if (this.lid && this.lidAngle !== this.lidTarget) {
       this.lidAngle += (this.lidTarget - this.lidAngle) * Math.min(1, dtSec * 10);
       if (Math.abs(this.lidTarget - this.lidAngle) < 0.01) this.lidAngle = this.lidTarget;
-      this.lid.rotation.z = this.lidAngle;   // 左棱铰链：绕 Z 逆时针（正角）向左翻开
-      // 整机随开盖联动左倾（手持打开的自然体态，也是盖子"立起"读感的来源）；闭盖回正
-      this.group.rotation.z = (this.lidAngle / LID_OPEN_ANGLE) * CASE_LEAN;
+      this.lid.rotation.z = this.lidAngle;   // 左棱铰链：绕 Z 逆时针（正角）向左翻开；机身不跟随翻转（用户定稿）
     }
   }
 

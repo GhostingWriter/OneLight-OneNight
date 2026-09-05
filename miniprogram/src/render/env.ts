@@ -10,7 +10,8 @@ export function makeEnvTexture(neutral?: boolean): THREE.Texture {
   const g = ctx.createLinearGradient(0, 0, 0, ENV_H);
   if (neutral) {
     // 金属读感=亮暗对比：窄亮带（棚拍灯管）+ 深暗部，面钢才会出"铬"的反光层次
-    g.addColorStop(0.00, '#4A5872');   // 冷灰蓝顶（天光反射）
+    g.addColorStop(0.00, '#7C8CA6');   // 顶极（机身顶面等朝上面反射它——太暗会让开盖露出的顶面发棕）
+    g.addColorStop(0.30, '#3A4456');   // 过渡暗带
     g.addColorStop(0.42, '#141821');   // 深暗带（压出对比）
     g.addColorStop(0.50, '#B8CCE8');   // 窄亮带（主灯管高光）
     g.addColorStop(0.56, '#4E5A6E');   // 次亮带
