@@ -19,11 +19,12 @@ const PACK_SKIN: Record<string, PackSkin> = {
 function skinOf(id: string): PackSkin { return PACK_SKIN[id] || PACK_SKIN.baiqiao; }
 
 // 盒面印刷贴图：底色渐变 + 烫金箔线 + 徽记 + 腰封盒名 + 透明纸斜高光
-// 512×572 高清版（坐标系仍按 256×286 画，ctx.scale 放大），对应前脸比例
+// 512×512 POT 画布（坐标系仍按 256×286 画，y 向 scale 补偿）——WebGL1 非 2 次幂纹理会刷
+// "Texture is not power of two" 警告；对应前脸比例由 PlaneGeometry 映射保持，视觉不变
 function makePackFaceTexture(spec: CigSpec, skin: PackSkin): THREE.Texture {
-  const c = wx.createOffscreenCanvas({ type: '2d', width: 512, height: 572 } as any);
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 512, height: 512 } as any);
   const ctx = c.getContext('2d');
-  ctx.scale(2, 2);
+  ctx.scale(2, 512 / 286);
   const g = ctx.createLinearGradient(0, 0, 0, 286);
   g.addColorStop(0, skin.body);
   g.addColorStop(1, skin.body);

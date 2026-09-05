@@ -170,6 +170,8 @@ function makeBambooTextures(): { bodyTex: THREE.Texture; lidTex: THREE.Texture }
   const mk = (cc: any): THREE.Texture => {
     const t = new THREE.CanvasTexture(cc as any);
     t.encoding = (THREE as any).sRGBEncoding;   // 颜色贴图：值即屏幕色，不标会被线性误读
+    // 画布 256×311/256×180 非 2 次幂：贴花无需 mip，声明线性过滤免 WebGL1 NPOT 警告
+    t.minFilter = THREE.LinearFilter;
     return t;
   };
   return { bodyTex: mk(bodyC), lidTex: mk(lidC) };
