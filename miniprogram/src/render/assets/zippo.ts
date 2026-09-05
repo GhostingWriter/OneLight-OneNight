@@ -218,6 +218,15 @@ export function createZippo(): THREE.Group {
   seam.position.y = BODY_H - 0.002;
   g.add(seam);
 
+  // 口面板：开盖后露出的机身顶盖是暖主光的直射面，金属高光会把它染成棕褐色（读作"另一层板"，
+  // 用户实拍反馈）。盖一块与机身同长宽的冷调铬面板（低金属度+冷 env，压掉暖光染色），烟囱/轮从中穿出
+  const mouthPlate = new THREE.Mesh(new THREE.BoxGeometry(CASE_W - 0.004, 0.006, CASE_T - 0.004),
+    new THREE.MeshStandardMaterial({
+      color: 0xD9DEE4, metalness: 0.85, roughness: 0.32, envMap: steelEnv, envMapIntensity: 1.4,
+    }));
+  mouthPlate.position.y = BODY_H + 0.002;
+  g.add(mouthPlate);
+
   // 铰链销：左侧棱上（缝位高度、轴向沿 Z 深度）——真实机铰链在左窄边，盖绕左棱逆时针翻开
   const hingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.30, 10), steel);
   hingePin.rotation.x = Math.PI / 2;
@@ -231,11 +240,11 @@ export function createZippo(): THREE.Group {
   const lidShell = new THREE.Mesh(caseGeometry(CASE_W, CASE_T, LID_H), chrome);
   lidShell.position.set(CASE_W / 2, 0, 0);
   lid.add(lidShell);
-  // 内盖衬板：开盖后盖底朝上正对俯视相机，铬色底盖被暖光照出"白条"（用户实拍反馈）。
-  // 真实机内侧是烤蓝暗色——衬板比盖底四周各外扩 0.001，把铬色底盖完全包死不露白
-  const lidInner = new THREE.Mesh(new THREE.BoxGeometry(0.802, 0.01, 0.282),
+  // 内盖衬板：开盖后盖底朝上正对俯视相机。厚度 0.032 且上移——连盖底与侧壁间的倒角环一起包进
+  // 暗色里（平贴底面的薄板盖不住倒角环，暖光下铬色倒角露白条，用户实拍反馈）
+  const lidInner = new THREE.Mesh(new THREE.BoxGeometry(0.802, 0.032, 0.282),
     new THREE.MeshStandardMaterial({ color: 0x17181B, metalness: 0.5, roughness: 0.9 }));
-  lidInner.position.set(CASE_W / 2, -0.005, 0);
+  lidInner.position.set(CASE_W / 2, 0.004, 0);
   lid.add(lidInner);
   g.add(lid);
 
