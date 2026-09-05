@@ -105,8 +105,7 @@ export class RitualStage {
     const lHalfW = tanHalf * (camZ - lZ) * camera.aspect;
     const lHalfH = tanHalf * (camZ - lZ);
     const bMinY = lighterSpec.kind === 'kerosene' ? 0 : -0.55;      // 原点在机身后：底缘为负
-    const bHalfW = lighterSpec.kind === 'kerosene' ? 0.40 : 0.20;
-    const sHalfW = bHalfW * lScale * 1.35;   // ×1.35：侧转 -0.5rad 的投影展宽 + 安全余量
+    const sHalfW = s.lighter.frameHalfW * lScale * 1.3;   // 取景半宽随模型（扫描资产含立盖外悬 0.55）
     const lx = Math.min(lHalfW * 0.40, lHalfW * 0.90 - sHalfW);   // 先按右三分线摆，宽机压边距时右移钳制
     const ly = -lHalfH * 0.84 - bMinY * lScale;   // 机底缘贴 8% 屏高的下边距线
     s.lighter.group.position.set(lx, ly, lZ);

@@ -10,6 +10,7 @@ const INSERT_RISE = 0.24;       // 开盖时内胆升出量（与 zippo.ts 资�
 
 export class LighterMesh {
   group: THREE.Group;
+  frameHalfW: number;           // 取景半宽（含开盖姿态外悬）：舞台右缘让边用
   private wheel: THREE.Object3D | undefined;
   private lid: THREE.Object3D | undefined;
   private insert: THREE.Object3D | undefined;
@@ -52,6 +53,7 @@ export class LighterMesh {
     this.insSlide = 0;
     this.insTarget = 0;
     this.scanModel = scanModel;
+    this.frameHalfW = scanModel ? 0.55 : 0.40;   // 扫描资产立盖外悬（F 系盖远缘 ≈0.59+盖厚）＞procedural 0.40
     this.group = group;
     this.group.scale.setScalar(0.9);
     this.wheel = this.group.getObjectByName('wheel');
