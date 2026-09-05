@@ -1,7 +1,8 @@
 // 仓库（P0 简版）：烟票兑换 + 激活 + 打火机加油（P0 免费加油，P1 接经济）
 import { ensureSettled, store } from '../../src/game/context';
+import { DEV_UNLIMITED_SMOKING } from '../../src/game/ritualEconomy';
 import { CIGARETTES, LIGHTERS, cigById, lighterById } from '../../src/domain/catalog';
-import { buyCig, buyLighter, setActive } from '../../src/domain/inventory';
+import { buyCig, buyLighter, setActive, grantCig, grantLighter } from '../../src/domain/inventory';
 import { refuel, replaceFlint, newLighter } from '../../src/domain/lighter';
 
 Page({
@@ -23,8 +24,8 @@ Page({
       cigs: CIGARETTES.map((c) => ({
         ...c,
         count: c.ticketCost > 0 ? d.inventory.cigCounts[c.id] || 0 : '∞',
-        selected: d.inventory.activeCigId === c.id,
-        selectable: c.ticketCost === 0 || (d.inventory.cigCounts[c.id] || 0) > 0 || d.quota.tickets >= c.ticketCost,
+          selected: d.inventory.activeCigId === c.id,
+          selectable: c.ticketCost === 0 || (d.inventory.cigCounts[c.id] || 0) > 0 || d.quota.tickets >= c.ticketCost || DEV_UNLIMITED_SMOKING,
       })),
       lighters: LIGHTERS.map((l) => {
         const owned = d.inventory.lighters.find((x) => x.specId === l.id);
@@ -34,7 +35,8 @@ Page({
           dead: owned ? owned.dead : false,
           actionText: d.inventory.activeLighterId === l.id ? '使用中' : owned ? '换上' : `${l.ticketCost} 票`,
           selected: d.inventory.activeLighterId === l.id,
-          selectable: !!owned || d.quota.tickets >= l.ticketCost,
+          // 放量期未拥有也可直取（真机新档 0 票要能换装看新模型）
+          selectable: !!owned || d.quota.tickets >= l.ticketCost || DEV_UNLIMITED_SMOKING,
           cost: l.ticketCost,
           statusText: owned
             ? l.kind === 'disposable'
@@ -52,6 +54,9 @@ Page({
     const spec = cigById(id);
     if (spec.ticketCost === 0 || (d.inventory.cigCounts[id] || 0) > 0) {
       await store.mutate((x) => ({ ...x, inventory: { ...x.inventory, activeCigId: id } }));
+    } else if (DEV_UNLIMITED_SMOKING) {
+      // 放量：测试期不扣票直接发放并选中（真机新档 0 票也能试全款）
+      await store.mutate((x) => ({ ...x, inventory: { ...grantCig(x.inventory, id), activeCigId: id } }));
     } else {
       const r = buyCig(d.inventory, id, d.quota.tickets);
       if (!r) return wx.showToast({ title: '烟票不够，忍几天', icon: 'none' });
@@ -65,6 +70,9 @@ Page({
     const d = await ensureSettled();
     if (d.inventory.lighters.some((l) => l.specId === id)) {
       await store.mutate((x) => ({ ...x, inventory: setActive(x.inventory, id) }));
+    } else if (DEV_UNLIMITED_SMOKING) {
+      // 放量：测试期不扣票直接发放+激活（上线前随 DEV_UNLIMITED_SMOKING 一并回 false）
+      await store.mutate((x) => ({ ...x, inventory: grantLighter(x.inventory, id) }));
     } else {
       const r = buyLighter(d.inventory, id, d.quota.tickets);
       if (!r) return wx.showToast({ title: '烟票不够，忍几天', icon: 'none' });

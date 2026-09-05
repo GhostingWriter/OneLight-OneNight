@@ -76,18 +76,16 @@ function makeHolesTexture(): THREE.Texture {
   return t;
 }
 
-// 竹枝蚀刻贴花：先画 256×512 整幅（自下而上跨盖缝连续），再裁出下壳幅（底 311px）
-// 与上盖幅（顶 180px）——闭盖时两段竹枝在缝线处视觉连续，开盖随盖分开（同实拍）
-// px/world=409.6（256px=0.625 世界宽），下壳幅 0.625×0.76、上盖幅 0.625×0.44
+// 竹枝蚀刻贴花：共用一套 512 高坐标系（底 311px=下壳幅、顶 180px=上盖幅、缝线处 21px 留空），
+// 分别直接画进两张画布——不走 canvas→canvas drawImage（真机 2d 实现兼容性存疑，IDE 里测不出）
+// 闭盖时两段竹枝在缝线处视觉连续，开盖随盖分开（同实拍）；px/world=409.6（256px=0.625 世界宽）
 function makeBambooTextures(): { bodyTex: THREE.Texture; lidTex: THREE.Texture } {
-  const W = 256, H = 512;
-  const c = wx.createOffscreenCanvas({ type: '2d', width: W, height: H } as any);
-  const ctx = c.getContext('2d');
+  const W = 256, FULL_H = 512, BODY_H = 311, LID_H = 180;
 
   const ink = 'rgba(38,41,46,0.78)';
   const shine = 'rgba(238,242,246,0.16)';
 
-  const leaf = (x: number, y: number, len: number, ang: number) => {
+  const leaf = (ctx: any, x: number, y: number, len: number, ang: number) => {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -98,7 +96,7 @@ function makeBambooTextures(): { bodyTex: THREE.Texture; lidTex: THREE.Texture }
   };
 
   // 竹竿：分段圆头窄条 + 节环，lean 为整体微倾（canvas y 向下，自底向上画）
-  const stalk = (x: number, yBase: number, yTop: number, w: number, lean: number) => {
+  const stalk = (ctx: any, x: number, yBase: number, yTop: number, w: number, lean: number) => {
     ctx.save(); ctx.translate(x, yBase); ctx.rotate(lean);
     const segs = Math.max(3, Math.round((yBase - yTop) / 62));
     const segH = (yBase - yTop) / segs;
@@ -116,40 +114,46 @@ function makeBambooTextures(): { bodyTex: THREE.Texture; lidTex: THREE.Texture }
   };
 
   // 叶簇：绕节点扇形展开的披针叶（角度向下垂坠）
-  const cluster = (x: number, y: number, baseAng: number, n: number, len: number) => {
+  const cluster = (ctx: any, x: number, y: number, baseAng: number, n: number, len: number) => {
     for (let i = 0; i < n; i++) {
       const ang = baseAng + (i - (n - 1) / 2) * 0.42;
-      leaf(x, y, len * (0.72 + 0.28 * ((i * 7) % 4) / 3), ang);
+      leaf(ctx, x, y, len * (0.72 + 0.28 * ((i * 7) % 4) / 3), ang);
     }
   };
 
-  const paint = (color: string, dx: number, dy: number) => {
+  const paint = (ctx: any, color: string, dx: number, dy: number) => {
     ctx.fillStyle = color;
     ctx.save(); ctx.translate(dx, dy);
     // 主竿（左，贯穿全幅）+ 次竿（右，半高）
-    stalk(64, 506, 56, 13, 0.045);
-    stalk(138, 506, 168, 10, -0.05);
+    stalk(ctx, 64, 506, 56, 13, 0.045);
+    stalk(ctx, 138, 506, 168, 10, -0.05);
     // 节上分枝与叶簇（坐标对齐竿身节点，手工布点保证构图）
-    cluster(70, 448, 2.75, 3, 52);    // 主竿下部右伸叶
-    cluster(58, 386, 0.45, 3, 46);    // 左伸微垂
-    cluster(76, 318, 2.9, 4, 56);
-    cluster(64, 250, 0.3, 3, 44);
-    cluster(84, 190, 2.7, 3, 50);
-    cluster(142, 380, 2.8, 3, 48);    // 次竿叶
-    cluster(132, 262, 0.35, 3, 42);
-    cluster(146, 200, 2.9, 2, 40);
+    cluster(ctx, 70, 448, 2.75, 3, 52);    // 主竿下部右伸叶
+    cluster(ctx, 58, 386, 0.45, 3, 46);    // 左伸微垂
+    cluster(ctx, 76, 318, 2.9, 4, 56);
+    cluster(ctx, 64, 250, 0.3, 3, 44);
+    cluster(ctx, 84, 190, 2.7, 3, 50);
+    cluster(ctx, 142, 380, 2.8, 3, 48);    // 次竿叶
+    cluster(ctx, 132, 262, 0.35, 3, 42);
+    cluster(ctx, 146, 200, 2.9, 2, 40);
     // 竿顶几片立叶
-    cluster(60, 66, 4.1, 3, 44);
-    cluster(150, 176, 3.9, 2, 38);
+    cluster(ctx, 60, 66, 4.1, 3, 44);
+    cluster(ctx, 150, 176, 3.9, 2, 38);
     ctx.restore();
   };
-  paint(shine, 1.6, 1.6);   // 刻痕受光边高光（先偏移白、再叠深灰=蚀刻立体感）
-  paint(ink, 0, 0);
 
-  const bodyC = wx.createOffscreenCanvas({ type: '2d', width: W, height: 311 } as any);
-  bodyC.getContext('2d').drawImage(c as any, 0, H - 311, W, 311, 0, 0, W, 311);
-  const lidC = wx.createOffscreenCanvas({ type: '2d', width: W, height: 180 } as any);
-  lidC.getContext('2d').drawImage(c as any, 0, 0, W, 180, 0, 0, W, 180);
+  const paintOn = (target: any, offsetY: number) => {
+    const ctx = target.getContext('2d');
+    ctx.save(); ctx.translate(0, offsetY);
+    paint(ctx, shine, 1.6, 1.6);   // 刻痕受光边高光（先偏移白、再叠深灰=蚀刻立体感）
+    paint(ctx, ink, 0, 0);
+    ctx.restore();
+  };
+
+  const bodyC = wx.createOffscreenCanvas({ type: '2d', width: W, height: BODY_H } as any);
+  paintOn(bodyC, -(FULL_H - BODY_H));   // 取整幅坐标系底部 311px
+  const lidC = wx.createOffscreenCanvas({ type: '2d', width: W, height: LID_H } as any);
+  paintOn(lidC, 0);                     // 取整幅坐标系顶部 180px
 
   const mk = (cc: any): THREE.Texture => {
     const t = new THREE.CanvasTexture(cc as any);

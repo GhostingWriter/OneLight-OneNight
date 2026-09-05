@@ -47,6 +47,22 @@ export function buyLighter(inv: Inventory, specId: string, tickets: number)
   };
 }
 
+// 测试放量发放（DEV_UNLIMITED_SMOKING 配套）：不验票不扣票。打火机顺带激活（换装即所得）
+export function grantLighter(inv: Inventory, specId: string): Inventory {
+  const spec = lighterById(specId);
+  const owned = inv.lighters.some((l) => l.specId === specId);
+  return {
+    ...inv,
+    lighters: owned ? inv.lighters : [...inv.lighters, newLighter(spec)],
+    activeLighterId: specId,
+  };
+}
+
+// 测试放量发放：烟支 +1 支（不在此处动 activeCigId——选中语义归 UI 层 mutate）
+export function grantCig(inv: Inventory, specId: string): Inventory {
+  return { ...inv, cigCounts: { ...inv.cigCounts, [specId]: (inv.cigCounts[specId] || 0) + 1 } };
+}
+
 export function setActive(inv: Inventory, lighterId: string): Inventory {
   if (!inv.lighters.some((l) => l.specId === lighterId)) return inv;
   return { ...inv, activeLighterId: lighterId };

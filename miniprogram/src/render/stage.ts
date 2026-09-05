@@ -90,7 +90,7 @@ export class RitualStage {
     // 打火机（配角）：右下三分点、整体入画（右/下缘各留 ≥5%/8% 屏宽/高），z 略近于烟支保体量；
     // 资产原始包围盒（bluebox 高 1.40×宽 0.40 / zippo 高 1.32×宽 0.80，原点=机底中心）→ 缩放后换算锚点
     this.lighter = new LighterMesh(lighterSpec);
-    const lScale = lighterSpec.kind === 'kerosene' ? 0.55 : 0.55;
+    const lScale = 0.55;   // zippo 闭盖 1.32 高×0.55 ≈ 屏高 28%（原点=机底中心）
     this.lighter.group.scale.setScalar(lScale);
     const lZ = 2.6;
     const lHalfW = tanHalf * (camZ - lZ) * aspect;

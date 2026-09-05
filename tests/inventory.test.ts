@@ -1,4 +1,4 @@
-import { initialInventory, buyCig, consumeCig, buyLighter, setActive } from '../miniprogram/src/domain/inventory';
+import { initialInventory, buyCig, consumeCig, buyLighter, setActive, grantLighter, grantCig } from '../miniprogram/src/domain/inventory';
 
 test('初始库存：默认打火机 + 白桥无限（配额款不进库存）', () => {
   const inv = initialInventory();
@@ -45,5 +45,23 @@ describe('加固', () => {
     const r = buyLighter(initialInventory(), 'brass', 7)!;
     expect(r.inventory.lighters.filter((l) => l.specId === 'brass')).toHaveLength(1);
     expect(buyLighter(r.inventory, 'brass', 7)).toBeNull();
+  });
+
+  test('grantLighter：0 票发放并激活，重复发放不产生重复个体', () => {
+    const inv = initialInventory();   // 无票也能拿（放量语义，验票在调用方）
+    const g = grantLighter(inv, 'brass');
+    expect(g.activeLighterId).toBe('brass');
+    expect(g.lighters.filter((l) => l.specId === 'brass')).toHaveLength(1);
+    const g2 = grantLighter(g, 'brass');
+    expect(g2.lighters.filter((l) => l.specId === 'brass')).toHaveLength(1);
+    expect(g2.activeLighterId).toBe('brass');
+  });
+
+  test('grantCig：计数 +1，不触碰 activeCigId（选中语义归 UI 层）', () => {
+    let inv = initialInventory();
+    inv = grantCig(inv, 'yuanshan');
+    inv = grantCig(inv, 'yuanshan');
+    expect(inv.cigCounts['yuanshan']).toBe(2);
+    expect(inv.activeCigId).toBe('baiqiao');
   });
 });

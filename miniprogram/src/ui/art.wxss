@@ -204,6 +204,7 @@
 /* 黄铜信使（Zippo 风）：分缝线在 28% 处 + 铰链凸块 + 方盖小矩形 + 右侧高光
    3D 侧重构为铬钢竹刻后（zippo.ts），此处 CSS 拟物同步铬钢配色 + 左侧竹竿蚀刻 */
 .art-ltr-brass {
+  background-image: linear-gradient(100deg, #E8EAEE, #9FA5AD); /* 回退：旧 WebView 不认多层/repeating 时保底壳色 */
   background-image:
     repeating-linear-gradient(90deg, rgba(255, 255, 255, .10) 0 1rpx, transparent 1rpx 5rpx), /* 拉丝细纹 */
     repeating-linear-gradient(180deg, transparent 0 10rpx, rgba(58, 62, 68, .42) 10rpx 24rpx, transparent 24rpx 32rpx), /* 竹竿分段 */
