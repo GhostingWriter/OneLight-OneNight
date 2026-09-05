@@ -8,8 +8,8 @@
 //      火轮端落 -X 左侧（对齐 procedural zippo 的铰链/轮左置取景）；
 //   ② body 平移 (C,-bodyMinY,0)：组原点=机底中心（对齐 procedural 取景常数 bMinY=0/bHalfW）；
 //   ③ 内胆+轮柱随宽对中、底缘没入口沿 0.04（读作从壳口升出的相连件而非悬空碎件）；
-//   ④ 盖回闭盖位（右棱对齐）后绕右棱 -112° 向右后方立起（资产盖比口沿短 ~15%，小开角会横穿
-//      全宽烟囱；立于机身后侧不挡正面，与烟囱的微小穿插被烟囱自身遮挡）；
+//   ④ 盖回闭盖位（右棱对齐）后绕右棱 +112° 向右下翻开、贴住机身右侧（资产盖比口沿短 ~15%，
+//      小开角会横穿全宽烟囱；负角立起则脱离机身悬浮——参考图定稿为搭右式翻开）；
 //   ⑤ wick 锚到烟囱口上 + wheel 语义锚点（轮柱入壳后网格不可见，火星发射位用空物体）。
 import * as THREE from 'three-platformize';
 import { GLTFLoader } from '../GLTFLoader';
@@ -22,9 +22,9 @@ const S = {
   bodyMinZ: 0.256, bodyMaxZ: 0.979,          // 宽（导出时宽在 Z）
   insMinY: 0.915, insMaxY: 1.24, insMinZ: 0.254, insMaxZ: 1.066,
   lidMinY: 0.683, lidMinZ: -1.141, lidMaxZ: -0.532,
-  wheelMinZ: 0.95, wheelMaxZ: 1.081, wheelMaxY: 0.926,
 };
-const OPEN_ANGLE = -1.95;                     // 盖绕右棱立起角（弧度，负=向右后方）
+const OPEN_ANGLE = 1.95;                      // 盖绕右棱 +112°：向右下方翻开搭住机身右侧（用户参考图定稿；
+                                              //  负角会把盖子向上掀离机身成悬浮薄板）
 
 // F = 装配系（组原点=机底中心）：x_F = -z_src + C，y_F = y_src - bodyMinY，z_F = x_src
 const C = (S.bodyMinZ + S.bodyMaxZ) / 2;
@@ -93,14 +93,13 @@ function assemble(rawScene: THREE.Object3D): THREE.Group {
 
   g.add(rawScene);
 
-  // ⑤a 搓轮锚点：轮柱随胆入壳后网格藏进壳内不可见，火星发射位改用语义锚点
-  // （网格改名 wheelMesh 让位给锚点空物体；扫描模式 update() 全静态，锚点不参与自转动画）
-  const anchorX = (-S.wheelMaxZ + C) + SEAT_DX + 0.02;      // 轮柱外缘（贴左壁）
-  const anchorY = (S.wheelMaxY - S.bodyMinY) + SEAT_DY - 0.04;  // 轮柱顶（近口沿）
+  // ⑤a 搓轮锚点：对准可见火石轮盘（内胆网格自带的轮盘凸起，烟囱板左上、口沿上方；
+  //     轮柱本体随胆入壳后不可见）。网格改名 wheelMesh 让位给锚点空物体；扫描模式
+  //     update() 全静态，锚点不参与自转动画。坐标为渲染目验校准值。
   wheel.name = 'wheelMesh';
   const wheelAnchor = new THREE.Object3D();
   wheelAnchor.name = 'wheel';
-  wheelAnchor.position.set(anchorX, anchorY, 0);
+  wheelAnchor.position.set(-0.24, 0.92, 0);
   g.add(wheelAnchor);
 
   // ⑤b wick 重锚：火苗坐烟囱口上（insert 顶 +0.03 的 F 点 → insert 局部系）
