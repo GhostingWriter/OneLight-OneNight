@@ -229,25 +229,14 @@ export function createZippo(): THREE.Group {
   mouthPlate.position.y = BODY_H + 0.002;
   g.add(mouthPlate);
 
-  // 铰链销：左侧棱上（缝位高度、轴向沿 Z 深度）——真实机铰链在左窄边，盖绕左棱逆时针翻开
-  const hingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.30, 10), steel);
-  hingePin.rotation.x = Math.PI / 2;
-  hingePin.position.set(-(CASE_W / 2) - 0.02, BODY_H, 0);
-  g.add(hingePin);
-
   // —— 翻盖：组原点=左棱铰链（缝位、x=-0.40），壳体子件右移回机身中线，开盖绕 Z 轴逆时针翻开 ——
+  // （不画铰链销：实体销在左棱上会被暖光照成白色横杠，用户实拍反馈已删；开合轴由左棱位置隐含）
   const lid = new THREE.Group();
   lid.name = 'lid';
   lid.position.set(-(CASE_W / 2), BODY_H, 0);
   const lidShell = new THREE.Mesh(caseGeometry(CASE_W, CASE_T, LID_H), chrome);
   lidShell.position.set(CASE_W / 2, 0, 0);
   lid.add(lidShell);
-  // 内盖衬板：开盖后盖底朝上正对俯视相机。厚度 0.032 且上移——连盖底与侧壁间的倒角环一起包进
-  // 暗色里（平贴底面的薄板盖不住倒角环，暖光下铬色倒角露白条，用户实拍反馈）
-  const lidInner = new THREE.Mesh(new THREE.BoxGeometry(0.802, 0.032, 0.282),
-    new THREE.MeshStandardMaterial({ color: 0x17181B, metalness: 0.5, roughness: 0.9 }));
-  lidInner.position.set(CASE_W / 2, 0.004, 0);
-  lid.add(lidInner);
   g.add(lid);
 
   // —— 内胆组（开盖态坐标；闭盖整体下沉 RISE 藏进下壳）——
