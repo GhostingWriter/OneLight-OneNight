@@ -24,10 +24,10 @@ export class RitualStage {
   private pushIn: number;                 // 吸气 push-in 平滑量
   exhaleOrigin: THREE.Vector3;            // 吐烟发射点：随取景布局算出，ritual 层不再写死坐标
   cig: CigaretteMesh;
-  lighter: LighterMesh;
+  lighter!: LighterMesh;                  // 工厂 create() 异步装配后赋值（GLB 加载是异步；! 为 TS 断言编译期擦除）
   fx: RitualFX;
 
-  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec, lighterSpec: LighterSpec) {
+  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec) {
     this.envTex = null;
     this.backdropTex = null;
     this.pushIn = 0;
@@ -87,24 +87,32 @@ export class RitualStage {
     this.fillLight.position.set(-2.2, cigY + 0.2, cigZ + 1.2);
     this.exhaleOrigin.set(0, cigY - 0.25, cigZ - 0.6);   // 吐烟点沿用旧相对位（烟中段前下方）
 
+    // 打火机（配角）装配挪到 create()：GLB 资产异步加载，取景摆放随 lighter 就绪后执行
+    this.fx.addTo(scene);
+  }
+
+  /** 异步工厂：等打火机资产就位再取景摆位（GLB 异步加载/失败回落 procedural 均在此消化） */
+  static async create(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec, lighterSpec: LighterSpec): Promise<RitualStage> {
+    const s = new RitualStage(scene, camera, cigSpec);
     // 打火机（配角）：右下三分点、整体入画（右/下缘各留 ≥5%/8% 屏宽/高），z 略近于烟支保体量；
     // 资产原始包围盒（bluebox 高 1.40×宽 0.40 / zippo 高 1.32×宽 0.80，原点=机底中心）→ 缩放后换算锚点
-    this.lighter = new LighterMesh(lighterSpec);
+    s.lighter = await LighterMesh.create(lighterSpec);
+    const tanHalf = Math.tan(camera.fov * Math.PI / 360);
+    const camZ = camera.position.z;
     const lScale = 0.55;   // zippo 闭盖 1.32 高×0.55 ≈ 屏高 28%（原点=机底中心）
-    this.lighter.group.scale.setScalar(lScale);
+    s.lighter.group.scale.setScalar(lScale);
     const lZ = 2.6;
-    const lHalfW = tanHalf * (camZ - lZ) * aspect;
+    const lHalfW = tanHalf * (camZ - lZ) * camera.aspect;
     const lHalfH = tanHalf * (camZ - lZ);
     const bMinY = lighterSpec.kind === 'kerosene' ? 0 : -0.55;      // 原点在机身后：底缘为负
     const bHalfW = lighterSpec.kind === 'kerosene' ? 0.40 : 0.20;
     const sHalfW = bHalfW * lScale * 1.35;   // ×1.35：侧转 -0.5rad 的投影展宽 + 安全余量
     const lx = Math.min(lHalfW * 0.40, lHalfW * 0.90 - sHalfW);   // 先按右三分线摆，宽机压边距时右移钳制
     const ly = -lHalfH * 0.84 - bMinY * lScale;   // 机底缘贴 8% 屏高的下边距线
-    this.lighter.group.position.set(lx, ly, lZ);
-    this.lighter.group.rotation.y = 0.6;   // 正面偏左对镜头：铰链棱线落左侧，开盖往左后翻（对齐用户实拍姿态）
-    scene.add(this.lighter.group);
-
-    this.fx.addTo(scene);
+    s.lighter.group.position.set(lx, ly, lZ);
+    s.lighter.group.rotation.y = 0.6;   // 正面偏左对镜头：铰链棱线落左侧，开盖往左后翻（对齐用户实拍姿态）
+    scene.add(s.lighter.group);
+    return s;
   }
 
   /** 每帧：燃锥火光同步（噪声闪烁）+ 火苗瞬态照明 + 背景板漂移 + 粒子更新 */

@@ -84,7 +84,7 @@ Page({
   async startRitual() {
     if (!this.data.canStart) return;
     const d = await ensureSettled();
-    wx.navigateTo({ url: `/pages/ritual/ritual?cigId=${d.inventory.activeCigId}` });
+    wx.navigateTo({ url: `/pkg-ritual/ritual/ritual?cigId=${d.inventory.activeCigId}` });   // 仪式页在 pkg-ritual 分包（图生3D 资产同包，首页预下载）
   },
 
   onAgeConfirmed() {

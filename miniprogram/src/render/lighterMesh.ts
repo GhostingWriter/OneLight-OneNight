@@ -2,6 +2,7 @@
 import * as THREE from 'three-platformize';
 import { createBluebox } from './assets/bluebox';
 import { createZippo } from './assets/zippo';
+import { loadLighterModel } from './assets/lighterModel';
 import { LighterSpec } from '../domain/types';
 
 const LID_OPEN_ANGLE = 0.95;    // 绕左棱铰链逆时针翻开 ~54°（用户定稿：只翻盖，机身保持不倾）
@@ -12,6 +13,7 @@ export class LighterMesh {
   private wheel: THREE.Object3D | undefined;
   private lid: THREE.Object3D | undefined;
   private insert: THREE.Object3D | undefined;
+  private scanModel: boolean;   // 图生3D 资产模式：开盖呈现定稿，lid/insert/wheel 全静态
   private strikeAnim: number;   // 搓轮旋转剩余动画量
   // wheelWorld/wickWorld 每帧调用，复用同一 scratch 避免 GC（同 CigaretteMesh.tipScratch 模式）
   // 返回引用会被后续调用改写——调用方不得持有
@@ -23,7 +25,25 @@ export class LighterMesh {
   private insSlide: number;     // 内胆当前升出量（zippo 专属：开盖先升胆后甩盖，闭盖反向）
   private insTarget: number;
 
-  constructor(spec: LighterSpec) {
+  /** 异步工厂：煤油机走图生3D 拆件资产（GLB 加载失败回落 procedural zippo，仪式不因资产缺席黑屏） */
+  static async create(spec: LighterSpec): Promise<LighterMesh> {
+    let group: THREE.Group;
+    let scan = false;
+    if (spec.kind === 'kerosene') {
+      try {
+        group = await loadLighterModel();
+        scan = true;
+      } catch (e: any) {
+        console.warn('lighter glb load failed, fallback procedural zippo:', e && (e.message || e));
+        group = createZippo();
+      }
+    } else {
+      group = spec.id === 'brass' ? createZippo() : createBluebox();
+    }
+    return new LighterMesh(spec, group, scan);
+  }
+
+  private constructor(spec: LighterSpec, group: THREE.Group, scanModel: boolean) {
     this.strikeAnim = 0;
     this.wScratch = new THREE.Vector3();
     this.anchorWarned = false;
@@ -31,7 +51,8 @@ export class LighterMesh {
     this.lidTarget = 0;
     this.insSlide = 0;
     this.insTarget = 0;
-    this.group = spec.id === 'brass' ? createZippo() : createBluebox();
+    this.scanModel = scanModel;
+    this.group = group;
     this.group.scale.setScalar(0.9);
     this.wheel = this.group.getObjectByName('wheel');
     this.lid = this.group.getObjectByName('lid');
@@ -43,13 +64,16 @@ export class LighterMesh {
   /** 搓轮手势：每次击打调用，轮子快转 240° 衰减 */
   onStrike() { this.strikeAnim = 1; }
 
-  /** 上盖开（煤油机）：false 关 / true 开。角度交给 update 缓动——瞬跳会读作穿模闪变 */
+  /** 上盖开（煤油机）：false 关 / true 开。角度交给 update 缓动——瞬跳会读作穿模闪变
+   *  扫描资产模式常开呈现，直接吸收（音效由页层独立触发不受影响） */
   setLidOpen(open: boolean) {
+    if (this.scanModel) return;
     this.lidTarget = open ? LID_OPEN_ANGLE : 0;
     this.insTarget = open ? INSERT_RISE : 0;
   }
 
   update(dtSec: number) {
+    if (this.scanModel) return;   // 图生3D 资产：lid/insert/wheel 静态（开盖呈现定稿，击打反馈=火星+音效）
     if (this.strikeAnim > 0) {
       if (!this.wheel) return;
       // 轮体 rotation.z=π/2 使圆柱轴指向父系 X；Euler 'XYZ' 下 R=Rx·Ry·Rz，增量 .x 是绕父系 X 轴旋转，

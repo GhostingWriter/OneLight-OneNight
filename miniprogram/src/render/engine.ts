@@ -1,5 +1,7 @@
 // 引擎封装：webgl canvas 获取、renderer 生命周期、RAF 循环
 import * as THREE from 'three-platformize';
+// 小程序 require 不解析目录 index：必须显式指到文件（'./wechat-platform' 会 module not found）
+import { WechatPlatform } from './wechat-platform/index';
 
 export async function acquireWebglCanvas(component: any, selector: string): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -38,8 +40,12 @@ export class Engine {
     this.perfSlow = 0;
     this.perfFired = false;
     this.perfCb = null;
-    // wx 无 window 全局；three-platformize 的动画助手/RAF 取自 THREE.$window（官方做法是
-    // THREE.PLATFORM.set(new WechatPlatform(canvas))，此处仅注入我们实际用到的 RAF 面）
+    // wx 无 window 全局；three-platformize 官方做法 PLATFORM.set(new WechatPlatform(canvas))：
+    // 注入 $window/$document/$XMLHttpRequest/$Blob/$URL 等平台面——GLTFLoader 的 FileLoader 走包内
+    // fs 读取、贴图解码走 canvas.createImage 都依赖它（devtools npm 产物只认 index.js，深路径
+    // three-platformize/src/WechatPlatform 不存在，故 vendor 在 ./wechat-platform/）
+    // 必须先于 WebGLRenderer 构造：platform 会给 canvas 补 addEventListener（contextlost 监听用）
+    (THREE as any).PLATFORM.set(new WechatPlatform(canvas, undefined, undefined));   // width/height 缺省取 canvas 尺寸（上游无默认值语法，显式传 undefined 保 vendored 文件原样）
     const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     const dpr = Math.min(win.pixelRatio, dprCap || 2);
     const w = logicalWidth || win.windowWidth;
@@ -49,17 +55,6 @@ export class Engine {
     this.logicalH = h;
     this.baseDpr = dpr;
     this.ssaa = 1;
-    // wx webgl canvas 无 DOM 事件 API，WebGLRenderer 构造时要注册 webglcontextlost/restored
-    if (typeof canvas.addEventListener !== 'function') {
-      const noop = () => {};
-      canvas.addEventListener = noop;
-      canvas.removeEventListener = noop;
-    }
-    (THREE as any).$window = {
-      requestAnimationFrame: canvas.requestAnimationFrame.bind(canvas),
-      cancelAnimationFrame: canvas.cancelAnimationFrame.bind(canvas),
-      AudioContext: function () {},  // AudioLoader 路径未使用，占位防炸
-    };
     this.renderer = new THREE.WebGLRenderer({
       canvas, context: canvas.getContext('webgl', { alpha: true, antialias: true }),
     });
@@ -134,6 +129,8 @@ export class Engine {
   dispose() {
     this.stop();
     this.renderer.dispose();   // 内部 stop() 会用 $window.cancelAnimationFrame
-    (THREE as any).$window = null;
+    // 清平台注入的全局面（$window/$XMLHttpRequest 等置 null）+ platform 自清理（停传感器）；
+    // 页面卸载语境调用，platform 内部顺带清零 canvas 尺寸无副作用
+    (THREE as any).PLATFORM.dispose();
   }
 }

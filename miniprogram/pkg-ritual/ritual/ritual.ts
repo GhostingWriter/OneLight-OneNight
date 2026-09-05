@@ -1,4 +1,6 @@
 // 仪式页完整版：手势 → 导演 → 舞台/粒子/音效 → 存档
+// 本页位于 pkg-ritual 分包（图生3D 资产同包携带，主包 2MB 放不下 1.7MB GLB；
+// preloadRule 首页进场预下载本分包，进仪式页零等待）
 import { Engine, acquireWebglCanvas } from '../../src/render/engine';
 import { RitualStage } from '../../src/render/stage';
 import { Director } from '../../src/game/director';
@@ -78,6 +80,7 @@ Page({
     const initialLighter = save.inventory.lighters.find((l) => l.specId === save.inventory.activeLighterId) || newLighter(lighterSpec);
 
     let canvas: any;
+
     try {
       canvas = await acquireWebglCanvas(this, '#gl');
     } catch (e) {
@@ -95,7 +98,7 @@ Page({
       const t = engine.pickFullscreenQuality();
       tier.dpr = t.dpr; tier.ssaa = t.ssaa;
       engine.applyBufferScale(tier.dpr, tier.ssaa);
-      stage = new RitualStage(engine.scene, engine.camera, cigSpec, lighterSpec);
+      stage = await RitualStage.create(engine.scene, engine.camera, cigSpec, lighterSpec);   // 打火机 GLB 异步装配（加载失败内部回落 procedural）
       stage.fx.setSizeFactor(canvas.height * 0.5);   // 粒子尺寸基准跟缓冲高度（SSAA/降档后重设）
       director = new Director({
         cigSpec, lighterSpec, initialLighter,

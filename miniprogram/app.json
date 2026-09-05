@@ -1,5 +1,17 @@
 {
-  "pages": ["pages/index/index", "pages/ritual/ritual", "pages/ashtray/ashtray", "pages/locker/locker"],
+  "pages": ["pages/index/index", "pages/ashtray/ashtray", "pages/locker/locker"],
+  "subPackages": [
+    {
+      "root": "pkg-ritual",
+      "pages": ["ritual/ritual"]
+    }
+  ],
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": ["pkg-ritual"]
+    }
+  },
   "window": {
     "navigationBarBackgroundColor": "#0b0b0d",
     "navigationBarTextStyle": "white",
