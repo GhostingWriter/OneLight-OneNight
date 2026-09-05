@@ -1,5 +1,6 @@
-// 镀铬竹影（zippo 式煤油机）v3：拉丝钢壳 + 铰链翻盖 + 冲压内胆（防风孔烟囱/火石轮/黄铜火石管）
-// 参照用户实拍：闭盖=整机拉丝铬钢、竹枝蚀刻跨盖缝连续分布、缝线清晰；开盖=内胆升起、翻盖后仰 ~112°
+// 镀铬竹影（zippo 式煤油机）v3：拉丝钢壳 + 左棱铰链翻盖 + 冲压内胆（防风孔烟囱/火石轮/黄铜火石管）
+// 参照用户实拍：闭盖=整机拉丝铬钢、竹枝蚀刻跨盖缝连续分布、缝线清晰；
+// 开盖=内胆升起、盖绕左棱铰链逆时针翻开立于机身左上方（铰链销在左窄边可见）
 // 结构命名契约：wheel（火石轮）、wick（火焰锚点）、lid（翻盖组）、insert（内胆组）——LighterMesh 按名解析
 // 坐标系：组原点=机底中心，Y 向上，+Z 朝镜头（正面）。闭盖总高 1.32（身 0.84 + 盖 0.48）
 import * as THREE from 'three-platformize';
@@ -218,24 +219,24 @@ export function createZippo(): THREE.Group {
   seam.position.y = BODY_H - 0.002;
   g.add(seam);
 
-  // 铰链销：缝位后侧一根横圆柱（真实机铰链微微凸出壳背）
-  const hingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 10), steel);
-  hingePin.rotation.z = Math.PI / 2;
-  hingePin.position.set(0, BODY_H, -(CASE_T / 2) - 0.02);
+  // 铰链销：左侧棱上（缝位高度、轴向沿 Z 深度）——真实机铰链在左窄边，盖绕左棱逆时针翻开
+  const hingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.30, 10), steel);
+  hingePin.rotation.x = Math.PI / 2;
+  hingePin.position.set(-(CASE_W / 2) - 0.02, BODY_H, 0);
   g.add(hingePin);
 
-  // —— 翻盖：组原点=铰链（缝位背面），壳体子件前移回机身中线，开盖绕铰链后仰 ——
+  // —— 翻盖：组原点=左棱铰链（缝位、x=-0.40），壳体子件右移回机身中线，开盖绕 Z 轴逆时针翻开 ——
   const lid = new THREE.Group();
   lid.name = 'lid';
-  lid.position.set(0, BODY_H, -(CASE_T / 2) - 0.02);
+  lid.position.set(-(CASE_W / 2), BODY_H, 0);
   const lidShell = new THREE.Mesh(caseGeometry(CASE_W, CASE_T, LID_H), chrome);
-  lidShell.position.set(0, 0, CASE_T / 2 + 0.02);
+  lidShell.position.set(CASE_W / 2, 0, 0);
   lid.add(lidShell);
   // 内盖衬板：开盖后盖底朝上正对俯视相机，铬色底盖会被暖光染成"夹层的板"（用户实拍反馈）。
   // 真实机内侧是烤蓝暗色——全幅盖住盖底，与外表面背靠背，读作同一片盖的正反两面
   const lidInner = new THREE.Mesh(new THREE.BoxGeometry(0.798, 0.008, 0.278),
     new THREE.MeshStandardMaterial({ color: 0x17181B, metalness: 0.5, roughness: 0.9 }));
-  lidInner.position.set(0, -0.004, CASE_T / 2 + 0.02);
+  lidInner.position.set(CASE_W / 2, -0.004, 0);
   lid.add(lidInner);
   g.add(lid);
 
@@ -328,7 +329,7 @@ export function createZippo(): THREE.Group {
   bodyDecal.position.set(0, 0.435, CASE_T / 2 + 0.006);
   g.add(bodyDecal);
   const lidDecal = new THREE.Mesh(new THREE.PlaneGeometry(0.625, 0.44), makeDecalMaterial(bamboo.lidTex));
-  lidDecal.position.set(0, 0.25, CASE_T + 0.026);   // 0.306 组内 - 铰链偏移 0.16 = 世界 0.146（壳面+0.006）
+  lidDecal.position.set(CASE_W / 2, 0.25, CASE_T / 2 + 0.006);   // 盖正面（组内 x 右移回中线）壳面外 0.006
   lid.add(lidDecal);
 
   return g;
