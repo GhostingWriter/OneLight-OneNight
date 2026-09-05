@@ -5,7 +5,7 @@ const automator = require('miniprogram-automator');
   const mp = await automator.connect({ wsEndpoint: 'ws://localhost:9420' });
   const r = await mp.evaluate(() => new Promise((resolve) => {
     wx.getFileSystemManager().readFile({
-      filePath: 'pkg-ritual/assets/lighter-open.glb',
+      filePath: 'pkg-ritual/assets/lighter.glb',
       success: (d) => {
         const b = d.data;
         const out = {

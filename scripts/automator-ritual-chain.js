@@ -45,7 +45,7 @@ async function hintOf(page) {
       await btn2.tap();
       await sleep(2000);
       page = await miniProgram.currentPage();
-      if (page.path === 'pages/ritual/ritual') break;
+      if (page.path === 'pkg-ritual/ritual/ritual') break;
       console.log('[retry]', i + 1, '未跳转，当前:', page.path);
     }
     page = await miniProgram.currentPage();
@@ -66,9 +66,12 @@ async function hintOf(page) {
     });
     const phase = () => miniProgram.evaluate(() => (globalThis.__page && globalThis.__page.director ? globalThis.__page.director.phase : 'no-director'));
 
-    // PICK → 轻点进 STRIKE
-    await gl.touchstart({ touches: [{ identifier: 0, x: 180, y: 300, clientX: 180, clientY: 300 }], changedTouches: [{ identifier: 0 }], timeStamp: 0 });
-    await gl.touchend({ touches: [], changedTouches: [{ identifier: 0 }], timeStamp: 60 });
+    // PICK → 上滑拿起打火机并进入 STRIKE（页面层不会把普通 flick 转发给导演）
+    await gl.touchstart({ touches: [{ identifier: 0, x: 180, y: 400, clientX: 180, clientY: 400 }], changedTouches: [{ identifier: 0 }], timeStamp: 0 });
+    await sleep(60);
+    await gl.touchmove({ touches: [{ identifier: 0, x: 181, y: 200, clientX: 181, clientY: 200 }], changedTouches: [{ identifier: 0 }], timeStamp: 60 });
+    await sleep(60);
+    await gl.touchend({ touches: [], changedTouches: [{ identifier: 0 }], timeStamp: 120 });
     await sleep(400);
     console.log('[STRIKE?]', 'phase=', await phase(), JSON.stringify(await hintOf(page)));
 

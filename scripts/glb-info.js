@@ -1,6 +1,8 @@
-// 临时诊断脚本：dump lighter-open.glb 的节点变换/材质/顶点包围盒（验收入库后可删）
+// 诊断脚本：dump 指定 GLB 的节点变换/材质/顶点包围盒（默认检查源文件 lighter.glb）
 const fs = require('fs');
-const b = fs.readFileSync('lighter-open.glb');
+const file = process.argv[2] || 'lighter.glb';
+const b = fs.readFileSync(file);
+console.log('file:', file);
 const jsonLen = b.readUInt32LE(12);
 const json = JSON.parse(b.slice(20, 20 + jsonLen).toString());
 console.log('asset:', JSON.stringify(json.asset));

@@ -1,5 +1,5 @@
-// 打火交互专项检查：扫描资产下 STRIKE 火星 / LIGHT 火苗的锚点是否正确
-// （wick=烟囱口、wheel=左壁火石轮，均为 lighterModel.ts 常量推导的锚点，本脚本目验+数值双核对）
+// 打火交互专项检查：lighter.glb 下 STRIKE 火星 / LIGHT 火苗的锚点是否正确
+// （源模型是一体网格，wheel / wick 是 lighterModel.ts 按整体包围盒设置的特效锚点）
 const automator = require('miniprogram-automator');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,7 +48,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const st = p.stage;
     st.lighter.group.scale.setScalar(1.2);
     st.lighter.group.position.set(0, -0.78, 2.9);
-    st.lighter.group.rotation.y = 0.9;
+    st.lighter.group.rotation.y = 0;
   });
   await sleep(800);
 

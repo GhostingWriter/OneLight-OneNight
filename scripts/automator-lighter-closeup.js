@@ -25,7 +25,15 @@ function argToStr(a) {
   page = await mp.currentPage();
   console.log('[page]', page.path);
 
-  // 特写：放大打火机组并把相机对准它（只动渲染层实例字段，页面即恢复）
+  // 先保存舞台的真实取景；模型尺寸由 stage.ts 集中配置，脚本不再写死旧资产的恢复值。
+  const original = await mp.evaluate(() => {
+    const pages = getCurrentPages();
+    const p = pages[pages.length - 1];
+    const g = p.stage.lighter.group;
+    return { scale: g.scale.x, pos: g.position.toArray(), rotY: g.rotation.y };
+  });
+
+  // 特写：放大打火机组并把相机对准它（只动渲染层实例字段，拍完恢复真实取景）
   await mp.evaluate(() => {
     const pages = getCurrentPages();
     const p = pages[pages.length - 1];
@@ -33,34 +41,36 @@ function argToStr(a) {
     if (st && st.lighter) {
       st.lighter.group.scale.setScalar(1.0);
       st.lighter.group.position.set(0.0, -0.62, 3.2);
-      st.lighter.group.rotation.y = -0.85;
+      st.lighter.group.rotation.y = 0;
     }
   });
-  // 盖子四元数探针：x 分量 0.737=+95°(新) / 0.913=+132°(旧)
-  const lidQ = await mp.evaluate(() => {
+  const assetProbe = await mp.evaluate(() => {
     const pages = getCurrentPages();
     const p = pages[pages.length - 1];
-    let lid;
-    p.stage.lighter.group.traverse((o) => { if (o.name === 'lid') lid = o; });
-    if (!lid) return 'NO_LID';
-    return { q: [lid.quaternion.x, lid.quaternion.y, lid.quaternion.z, lid.quaternion.w].map((v) => +v.toFixed(3)), pos: [lid.position.x, lid.position.y, lid.position.z].map((v) => +v.toFixed(3)) };
+    const g = p.stage.lighter.group;
+    return {
+      name: g.name,
+      model: !!g.getObjectByName('node_0'),
+      wheel: !!g.getObjectByName('wheel'),
+      wick: !!g.getObjectByName('wick'),
+    };
   });
-  console.log('[lid]', JSON.stringify(lidQ));
+  console.log('[asset]', JSON.stringify(assetProbe));
   await new Promise((r) => setTimeout(r, 1200));
   await mp.screenshot({ path: 'docs/screenshots/lighter-closeup.png' });
   console.log('[shot] docs/screenshots/lighter-closeup.png');
 
   // 恢复
-  await mp.evaluate(() => {
+  await mp.evaluate((saved) => {
     const pages = getCurrentPages();
     const p = pages[pages.length - 1];
     const st = p.stage;
     if (st && st.lighter) {
-      st.lighter.group.scale.setScalar(0.55);
-      st.lighter.group.position.set(0.24, -1.32, 2.6);
-      st.lighter.group.rotation.y = 0.6;
+      st.lighter.group.scale.setScalar(saved.scale);
+      st.lighter.group.position.fromArray(saved.pos);
+      st.lighter.group.rotation.y = saved.rotY;
     }
-  });
+  }, original);
   await new Promise((r) => setTimeout(r, 1200));
   await mp.screenshot({ path: 'docs/screenshots/lighter-ritual-default.png' });
   console.log('[shot] docs/screenshots/lighter-ritual-default.png');

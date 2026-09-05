@@ -1,5 +1,5 @@
 // 仪式页完整版：手势 → 导演 → 舞台/粒子/音效 → 存档
-// 本页位于 pkg-ritual 分包（图生3D 资产同包携带，主包 2MB 放不下 1.7MB GLB；
+// 本页位于 pkg-ritual 分包（lighter.glb 运行时副本同包携带，主包 2MB 放不下 1.8MB GLB；
 // preloadRule 首页进场预下载本分包，进仪式页零等待）
 import { Engine, acquireWebglCanvas } from '../../src/render/engine';
 import { RitualStage } from '../../src/render/stage';

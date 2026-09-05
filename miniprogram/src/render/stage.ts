@@ -10,6 +10,10 @@ import { CigSpec, LighterSpec } from '../domain/types';
 import { makeEnvTexture } from './env';
 import { makeNightDriveBackdropTexture } from './textures';
 
+// 点烟页打火机尺寸唯一调节点。lighter.glb 的源高度约 0.682，1.06 倍后与旧 Zippo
+// 在画面中的视觉高度一致；需要放大/缩小时只改这里，不必重导模型。
+export const RITUAL_LIGHTER_SCALE = 1.06;
+
 export class RitualStage {
   private keyLight: THREE.SpotLight;      // 前上方柔光主光（上亮下暗的柔和纵向渐变，产品棚拍布光）
   private keyTarget: THREE.Object3D;      // 聚光瞄准点（入射指向烟身）
@@ -95,21 +99,22 @@ export class RitualStage {
   static async create(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec, lighterSpec: LighterSpec): Promise<RitualStage> {
     const s = new RitualStage(scene, camera, cigSpec);
     // 打火机（配角）：右下三分点、整体入画（右/下缘各留 ≥5%/8% 屏宽/高），z 略近于烟支保体量；
-    // 资产原始包围盒（bluebox 高 1.40×宽 0.40 / zippo 高 1.32×宽 0.80，原点=机底中心）→ 缩放后换算锚点
+    // lighter.glb 保留源文件原始单位，procedural 资产沿用原比例；两者原点均在底边中心。
     s.lighter = await LighterMesh.create(lighterSpec);
     const tanHalf = Math.tan(camera.fov * Math.PI / 360);
     const camZ = camera.position.z;
-    const lScale = 0.55;   // zippo 闭盖 1.32 高×0.55 ≈ 屏高 28%（原点=机底中心）
+    const lScale = lighterSpec.kind === 'kerosene' ? RITUAL_LIGHTER_SCALE : 0.55;
     s.lighter.group.scale.setScalar(lScale);
     const lZ = 2.6;
     const lHalfW = tanHalf * (camZ - lZ) * camera.aspect;
     const lHalfH = tanHalf * (camZ - lZ);
     const bMinY = lighterSpec.kind === 'kerosene' ? 0 : -0.55;      // 原点在机身后：底缘为负
-    const sHalfW = s.lighter.frameHalfW * lScale * 1.3;   // 取景半宽随模型（扫描资产含立盖外悬 0.55）
+    const sHalfW = s.lighter.frameHalfW * lScale * 1.08;
     const lx = Math.min(lHalfW * 0.40, lHalfW * 0.90 - sHalfW);   // 先按右三分线摆，宽机压边距时右移钳制
     const ly = -lHalfH * 0.84 - bMinY * lScale;   // 机底缘贴 8% 屏高的下边距线
     s.lighter.group.position.set(lx, ly, lZ);
-    s.lighter.group.rotation.y = 0.6;   // 正面偏左对镜头：铰链棱线落左侧，开盖往左后翻（对齐用户实拍姿态）
+    // 源模型已经按正面取景；不再用大角度侧转改变 lighter.glb 的视觉轮廓。
+    s.lighter.group.rotation.y = lighterSpec.kind === 'kerosene' ? 0 : 0.6;
     scene.add(s.lighter.group);
     return s;
   }

@@ -14,7 +14,7 @@ export class LighterMesh {
   private wheel: THREE.Object3D | undefined;
   private lid: THREE.Object3D | undefined;
   private insert: THREE.Object3D | undefined;
-  private scanModel: boolean;   // 图生3D 资产模式：开盖呈现定稿，lid/insert/wheel 全静态
+  private scanModel: boolean;   // lighter.glb 一体扫描资产：源姿态原样展示，内部件不做二次动画
   private strikeAnim: number;   // 搓轮旋转剩余动画量
   // wheelWorld/wickWorld 每帧调用，复用同一 scratch 避免 GC（同 CigaretteMesh.tipScratch 模式）
   // 返回引用会被后续调用改写——调用方不得持有
@@ -26,7 +26,7 @@ export class LighterMesh {
   private insSlide: number;     // 内胆当前升出量（zippo 专属：开盖先升胆后甩盖，闭盖反向）
   private insTarget: number;
 
-  /** 异步工厂：煤油机走图生3D 拆件资产（GLB 加载失败回落 procedural zippo，仪式不因资产缺席黑屏） */
+  /** 异步工厂：煤油机直接展示 lighter.glb（加载失败回落 procedural zippo，仪式不因资产缺席黑屏） */
   static async create(spec: LighterSpec): Promise<LighterMesh> {
     let group: THREE.Group;
     let scan = false;
@@ -53,7 +53,8 @@ export class LighterMesh {
     this.insSlide = 0;
     this.insTarget = 0;
     this.scanModel = scanModel;
-    this.frameHalfW = scanModel ? 0.55 : 0.40;   // 扫描资产立盖外悬（F 系盖远缘 ≈0.59+盖厚）＞procedural 0.40
+    const assetHalfW = (group.userData as any).frameHalfW;
+    this.frameHalfW = scanModel && typeof assetHalfW === 'number' ? assetHalfW : 0.40;
     this.group = group;
     this.group.scale.setScalar(0.9);
     this.wheel = this.group.getObjectByName('wheel');
@@ -66,8 +67,7 @@ export class LighterMesh {
   /** 搓轮手势：每次击打调用，轮子快转 240° 衰减 */
   onStrike() { this.strikeAnim = 1; }
 
-  /** 上盖开（煤油机）：false 关 / true 开。角度交给 update 缓动——瞬跳会读作穿模闪变
-   *  扫描资产模式常开呈现，直接吸收（音效由页层独立触发不受影响） */
+  /** 上盖开（煤油机）：false 关 / true 开。lighter.glb 是一体网格，资产模式保持源姿态不变。 */
   setLidOpen(open: boolean) {
     if (this.scanModel) return;
     this.lidTarget = open ? LID_OPEN_ANGLE : 0;
@@ -75,7 +75,7 @@ export class LighterMesh {
   }
 
   update(dtSec: number) {
-    if (this.scanModel) return;   // 图生3D 资产：lid/insert/wheel 静态（开盖呈现定稿，击打反馈=火星+音效）
+    if (this.scanModel) return;   // 一体资产：视觉严格跟随源文件，击打反馈由火星与音效承担
     if (this.strikeAnim > 0) {
       if (!this.wheel) return;
       // 轮体 rotation.z=π/2 使圆柱轴指向父系 X；Euler 'XYZ' 下 R=Rx·Ry·Rz，增量 .x 是绕父系 X 轴旋转，
