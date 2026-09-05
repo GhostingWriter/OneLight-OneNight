@@ -2,10 +2,11 @@
 // 所有粒子子系统（烟/火/灰/火星）共用本类，差异仅在 ParticleSystemConfig
 // 柔光贴图/烟团贴图均为模块级懒共享：多套系统共用一份纹理，统一由 disposeSharedSpriteTexture() 释放
 import * as THREE from 'three-platformize';
-import { makeSoftSpriteTexture, makeSmokePuffTexture } from './textures';
+import { makeSoftSpriteTexture, makeSmokePuffTexture, makeFlameCoreTexture } from './textures';
 
 let sharedTex: THREE.Texture | null = null;
 let sharedPuffTex: THREE.Texture | null = null;
+let sharedFlameTex: THREE.Texture | null = null;
 
 /** 柔光软点贴图（径向渐变）：模块级懒共享（同款显式 if 懒初始化，理由见上） */
 export function getSoftSpriteTexture(): THREE.Texture {
@@ -20,6 +21,12 @@ export function getSmokePuffTexture(): THREE.Texture {
   return sharedPuffTex;
 }
 
+/** 焰芯贴图（128px 亮核紧凑）：flame 专用，颗粒感与清晰度都高于通用柔光 */
+export function getFlameCoreTexture(): THREE.Texture {
+  if (!sharedFlameTex) sharedFlameTex = makeFlameCoreTexture();
+  return sharedFlameTex;
+}
+
 export interface ParticleSystemConfig {
   max: number;                      // 粒子上限
   blending: THREE.Blending;         // NormalBlending(烟/灰) | AdditiveBlending(火/火星)
@@ -29,6 +36,8 @@ export interface ParticleSystemConfig {
   turbulence: number;               // 侧向涡卷强度
   gravity: number;                  // 负值上升 / 正值下坠
   tex?: THREE.Texture;              // 自定义粒子贴图；缺省共享柔光软点
+  spin?: number;                    // 自转系数（0=不转；烟/灰 1，火焰 0——焰形不能打转）
+  stretch?: number;                 // 纵向拉伸采样 <1=竖向拉长（火焰柱状）；缺省 1 不变
 }
 
 const VERT = `
@@ -56,10 +65,11 @@ void main() {
 
 const FRAG = `
 uniform sampler2D uTex; uniform vec3 uColorA; uniform vec3 uColorB; uniform float uOpacity;
+uniform float uSpin; uniform float uStretch;
 varying float vAge; varying float vSeed;
 void main() {
-  float ang = vSeed * 6.2831 + vAge * 1.6;           // 随机初始角 + 缓慢自转
-  vec2 uv = gl_PointCoord - 0.5;
+  float ang = (vSeed * 6.2831 + vAge * 1.6) * uSpin;   // uSpin=0 焰形不转，保持竖直
+  vec2 uv = (gl_PointCoord - 0.5) * vec2(1.0, uStretch); // 采样压缩=显示竖向拉长
   float cs = cos(ang), sn = sin(ang);
   vec4 tex = texture2D(uTex, mat2(cs, -sn, sn, cs) * uv + 0.5);
   float fade = smoothstep(0.0, 0.15, vAge) * (1.0 - smoothstep(0.55, 1.0, vAge));
@@ -108,6 +118,8 @@ export class ParticleSystem {
         uColorA: { value: new THREE.Color(cfg.colorA) },
         uColorB: { value: new THREE.Color(cfg.colorB) },
         uOpacity: { value: cfg.opacity },
+        uSpin: { value: cfg.spin === undefined ? 1 : cfg.spin },
+        uStretch: { value: cfg.stretch === undefined ? 1 : cfg.stretch },
       },
     });
     this.points = new THREE.Points(this.geo, this.mat);
@@ -153,4 +165,6 @@ export function disposeSharedSpriteTexture() {
   sharedTex = null;
   if (sharedPuffTex) sharedPuffTex.dispose();
   sharedPuffTex = null;
+  if (sharedFlameTex) sharedFlameTex.dispose();
+  sharedFlameTex = null;
 }

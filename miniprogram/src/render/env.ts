@@ -9,11 +9,13 @@ export function makeEnvTexture(neutral?: boolean): THREE.Texture {
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, ENV_H);
   if (neutral) {
-    g.addColorStop(0.00, '#3E4A5E');   // 冷灰蓝顶
-    g.addColorStop(0.45, '#262A33');
-    g.addColorStop(0.62, '#4E5A6E');   // 冷白水平高光带
-    g.addColorStop(0.80, '#1B1E25');
-    g.addColorStop(1.00, '#0A0B0E');
+    // 金属读感=亮暗对比：窄亮带（棚拍灯管）+ 深暗部，面钢才会出"铬"的反光层次
+    g.addColorStop(0.00, '#4A5872');   // 冷灰蓝顶（天光反射）
+    g.addColorStop(0.42, '#141821');   // 深暗带（压出对比）
+    g.addColorStop(0.50, '#B8CCE8');   // 窄亮带（主灯管高光）
+    g.addColorStop(0.56, '#4E5A6E');   // 次亮带
+    g.addColorStop(0.78, '#10131A');
+    g.addColorStop(1.00, '#07080C');
   } else {
     g.addColorStop(0.00, '#2A3648');   // 车窗冷蓝顶
     g.addColorStop(0.45, '#241408');   // 暗部
@@ -29,6 +31,24 @@ export function makeEnvTexture(neutral?: boolean): THREE.Texture {
   glow.addColorStop(0.5, `rgba(${bandColor},0.95)`);
   glow.addColorStop(1, `rgba(${bandColor},0)`);
   ctx.fillStyle = glow; ctx.fillRect(0, 70, ENV_W, 22);
+  if (neutral) {
+    // 棚拍灯箱：亮带只在竖向，所有立面反射一样亮=平。按方位角补两块局部亮斑
+    // （equirect 采样约定：u=0.25↔-Z 前、u=0.5↔+X 侧），立面才会分裂出"这面亮那面暗"的铬感
+    const box = (cx: number, cy: number, rx: number, ry: number, a: number) => {
+      const s = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry));
+      s.addColorStop(0, `rgba(235,244,255,${a})`);
+      s.addColorStop(0.7, `rgba(220,235,255,${a * 0.45})`);
+      s.addColorStop(1, 'rgba(220,235,255,0)');
+      ctx.save();
+      ctx.translate(cx, cy); ctx.scale(1, ry / rx); ctx.translate(-cx, -cy);
+      ctx.fillStyle = s;
+      ctx.beginPath(); ctx.arc(cx, cy, rx, 0, 6.283); ctx.fill();
+      ctx.restore();
+    };
+    box(64, 50, 30, 20, 0.95);    // -Z 面主灯（仪式页打火机正面反射）
+    box(128, 56, 40, 24, 0.55);   // +X 侧副灯
+    box(190, 54, 26, 18, 0.35);   // 背侧弱灯（转面时也有内容）
+  }
   const tex = new THREE.CanvasTexture(c as any);
   tex.mapping = THREE.EquirectangularReflectionMapping;
   return tex;

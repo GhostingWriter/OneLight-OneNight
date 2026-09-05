@@ -1,7 +1,7 @@
 // 粒子系统编队：一个 RitualFX 持有全部子系统，按状态机事件驱动
 // 数值为初版调参基线，执行者可在 ±40% 内微调手感后回填本文件
 import * as THREE from 'three-platformize';
-import { ParticleSystem, getSmokePuffTexture } from './particleCore';
+import { ParticleSystem, getSmokePuffTexture, getFlameCoreTexture } from './particleCore';
 import { CigSpec } from '../domain/types';
 
 // 吐烟渐变冷端：构造基线与 setColors 重着色共用同一常量（首次吐烟不再悄悄改调色）
@@ -31,8 +31,12 @@ export class RitualFX {
     });
     this.flame = new ParticleSystem({
       max: 220, blending: THREE.AdditiveBlending,
-      colorA: 0xfff0b8, colorB: 0xff8226, opacity: 0.95,   // 高温色：白炽芯→亮橙焰边（对齐参考截图余烬色）
-      scaleStart: 11, scaleEnd: 3, turbulence: 0.05, gravity: 0.3,
+      colorA: 0xfff6c8, colorB: 0xff7a1e, opacity: 0.95,   // 白炽芯→亮橙焰边
+      // 尺寸必须低于着色器 256px 硬上限（旧值 11/7 全被钳在 256 糊成大团——"缩小无效"根因）；
+      // 128px 焰芯贴图 + 纵向拉长不旋转 = 纤细立式焰柱；0.55 起始让相邻粒子融成连续焰体。
+      // 重力只留微量：正重力过大时老粒子被拽回下坠，与上升新粒子叠成"串珠"
+      scaleStart: 0.55, scaleEnd: 0.25, turbulence: 0.04, gravity: 0.1,
+      spin: 0, stretch: 0.48, tex: getFlameCoreTexture(),
     });
     this.sparks = new ParticleSystem({
       max: 90, blending: THREE.AdditiveBlending,

@@ -4,7 +4,7 @@ import { createBluebox } from './assets/bluebox';
 import { createZippo } from './assets/zippo';
 import { LighterSpec } from '../domain/types';
 
-const LID_OPEN_ANGLE = -1.95;   // zippo 后仰 ~112°（实拍参考：盖翻过竖直略下垂）
+const LID_OPEN_ANGLE = -0.95;   // zippo 后仰 ~54°（用户实拍：盖立起后倾、内面侧对镜头；开角大时盖底正对俯视相机会读作搁板）
 const INSERT_RISE = 0.24;       // 开盖时内胆升出量（与 zippo.ts 资产 RISE 对齐）
 
 export class LighterMesh {

@@ -101,7 +101,7 @@ export class RitualStage {
     const lx = Math.min(lHalfW * 0.40, lHalfW * 0.90 - sHalfW);   // 先按右三分线摆，宽机压边距时右移钳制
     const ly = -lHalfH * 0.84 - bMinY * lScale;   // 机底缘贴 8% 屏高的下边距线
     this.lighter.group.position.set(lx, ly, lZ);
-    this.lighter.group.rotation.y = -0.5;   // 略侧对镜头，露出轮/火口工作面
+    this.lighter.group.rotation.y = 0.6;   // 正面偏左对镜头：铰链棱线落左侧，开盖往左后翻（对齐用户实拍姿态）
     scene.add(this.lighter.group);
 
     this.fx.addTo(scene);

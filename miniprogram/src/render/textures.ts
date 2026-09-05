@@ -15,6 +15,22 @@ export function makeSoftSpriteTexture(): THREE.Texture {
   return tex;
 }
 
+// 火焰焰芯贴图（128px 高清）：亮核紧凑、边缘快速衰减——普通柔光贴图放大后是糊团，
+// 用户反馈"火焰做清晰一点、分辨率太低"的根因即 64px 柔光被拉到大尺寸
+export function makeFlameCoreTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 } as any);
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.18, 'rgba(255,244,214,0.92)');
+  grad.addColorStop(0.38, 'rgba(255,196,110,0.42)');
+  grad.addColorStop(0.62, 'rgba(255,140,50,0.12)');
+  grad.addColorStop(1, 'rgba(255,120,40,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c as any);
+}
+
 // 水松纸（滤嘴包纸）：tint 底 + 细密微孔点纹；repeat 横向 3 圈
 // size 可传 128 换高清版（首页道具特写用），仪式页默认 64 不变
 export function makeCorkTexture(tint: string, size?: number): THREE.Texture {
