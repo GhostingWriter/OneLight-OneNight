@@ -23,8 +23,10 @@ const S = {
   insMinY: 0.915, insMaxY: 1.24, insMinZ: 0.254, insMaxZ: 1.066,
   lidMinY: 0.683, lidMinZ: -1.141, lidMaxZ: -0.532,
 };
-const OPEN_ANGLE = 1.95;                      // 盖绕右棱 +112°：向右下方翻开搭住机身右侧（用户参考图定稿；
-                                              //  负角会把盖子向上掀离机身成悬浮薄板）
+const OPEN_ANGLE = 1.658;                     // 盖绕右棱 +95°：闭盖板从口沿右棱向下翻成竖直垂挂、贴住机身右侧
+                                              // （用户参考图定稿姿势。Blender 目验定角度，但脚本起始位=铰链外侧，
+                                              //  与运行时闭盖位不同，故按运行时起始位换算：板向 -x 伸、转到 -y 需 +90°附近。
+                                              //  +132° 会甩过头成斜插翼板；负角向上掀成悬浮薄板，均已被用户否）
 
 // F = 装配系（组原点=机底中心）：x_F = -z_src + C，y_F = y_src - bodyMinY，z_F = x_src
 const C = (S.bodyMinZ + S.bodyMaxZ) / 2;
@@ -77,14 +79,18 @@ function assemble(rawScene: THREE.Object3D): THREE.Group {
   insert.position.copy(seatLocal);
   wheel.position.copy(seatLocal);
 
-  // ④ 盖：F 系闭盖位平移 + 绕右棱转 OPEN_ANGLE，共轭回节点局部（local = C⁻¹·M_F·C）
+  // ④ 盖：F 系闭盖位平移 + 绕右棱转 OPEN_ANGLE + 面法向外移，共轭回节点局部（local = C⁻¹·M_F·C）。
+  //    +95° 后盖板中面斜穿右棱面（背缘 +0.02 外/口缘 −0.03 内），外移把它整体抬到面外贴合不陷入：
+  //    0.062 → 背缘 +0.08、口缘 +0.03 外浮；再大会在盖与机身间留出可见暗缝（0.112 实测过）
   const lid = rawScene.getObjectByName('lid')!;
   const closedT = new THREE.Matrix4().makeTranslation(
     HINGE_X - (-S.lidMinZ + C),               // 盖 F 右缘 (-lidMinZ+C) 对齐右棱（lidMinZ 是更负端→F 大值）
     MOUTH_Y - (S.lidMinY - S.bodyMinY),       // 盖底贴口沿
     0,                                        // 随厚对中（源 x 居中，F z 无需动）
   );
-  const M_F = new THREE.Matrix4().makeTranslation(HINGE_X, MOUTH_Y, 0)
+  const tilt = OPEN_ANGLE - Math.PI / 2;      // 面板偏离竖直的角
+  const M_F = new THREE.Matrix4().makeTranslation(0.062 * Math.cos(tilt), 0.062 * Math.sin(tilt), 0)
+    .multiply(new THREE.Matrix4().makeTranslation(HINGE_X, MOUTH_Y, 0))
     .multiply(new THREE.Matrix4().makeRotationZ(OPEN_ANGLE))
     .multiply(new THREE.Matrix4().makeTranslation(-HINGE_X, -MOUTH_Y, 0))
     .multiply(closedT);

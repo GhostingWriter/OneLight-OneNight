@@ -31,11 +31,21 @@ function argToStr(a) {
     const p = pages[pages.length - 1];
     const st = p.stage;
     if (st && st.lighter) {
-      st.lighter.group.scale.setScalar(1.4);
-      st.lighter.group.position.set(0, -0.55, 2.9);
-      st.lighter.group.rotation.y = 0.9;
+      st.lighter.group.scale.setScalar(1.0);
+      st.lighter.group.position.set(0.0, -0.62, 3.2);
+      st.lighter.group.rotation.y = -0.85;
     }
   });
+  // 盖子四元数探针：x 分量 0.737=+95°(新) / 0.913=+132°(旧)
+  const lidQ = await mp.evaluate(() => {
+    const pages = getCurrentPages();
+    const p = pages[pages.length - 1];
+    let lid;
+    p.stage.lighter.group.traverse((o) => { if (o.name === 'lid') lid = o; });
+    if (!lid) return 'NO_LID';
+    return { q: [lid.quaternion.x, lid.quaternion.y, lid.quaternion.z, lid.quaternion.w].map((v) => +v.toFixed(3)), pos: [lid.position.x, lid.position.y, lid.position.z].map((v) => +v.toFixed(3)) };
+  });
+  console.log('[lid]', JSON.stringify(lidQ));
   await new Promise((r) => setTimeout(r, 1200));
   await mp.screenshot({ path: 'docs/screenshots/lighter-closeup.png' });
   console.log('[shot] docs/screenshots/lighter-closeup.png');
@@ -51,6 +61,9 @@ function argToStr(a) {
       st.lighter.group.rotation.y = 0.6;
     }
   });
+  await new Promise((r) => setTimeout(r, 1200));
+  await mp.screenshot({ path: 'docs/screenshots/lighter-ritual-default.png' });
+  console.log('[shot] docs/screenshots/lighter-ritual-default.png');
   const errs = logs.filter((l) => l.type === 'error' || l.type === 'exception');
   console.log('[errs]', errs.length, errs.slice(0, 4).map((e) => (e.text || '').slice(0, 150)));
   await mp.disconnect();
