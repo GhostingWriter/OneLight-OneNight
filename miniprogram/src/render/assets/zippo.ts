@@ -282,7 +282,7 @@ export function createZippo(): THREE.Group {
   cap.position.y = 1.012;
   insert.add(cap);
 
-  // 火石轮：轮轴沿 X（rotation.z=π/2，strike 自旋契约同 bluebox），放在 -X 近侧
+  // 火石轮：轮轴沿 X（rotation.z=π/2，strike 自旋契约同扫描模型 fallback），放在 -X 近侧
   // （取景偏航 +0.6 时 -X 朝镜头；+X 是被烟囱遮挡的远侧）
   const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.05, 20), gunmetal);
   wheel.rotation.z = Math.PI / 2;

@@ -1,10 +1,8 @@
-// 仪式页完整版：手势 → 导演 → 舞台/粒子/音效 → 存档
-// 本页位于 pkg-ritual 分包（lighter.glb 运行时副本同包携带，主包 2MB 放不下 1.8MB GLB；
-// preloadRule 首页进场预下载本分包，进仪式页零等待）
 import { Engine, acquireWebglCanvas } from '../../src/render/engine';
 import { RitualStage } from '../../src/render/stage';
-import { Director } from '../../src/game/director';
-import { classify, isStationary, TouchSample } from '../../src/game/gesture';
+import { Director, DirectorFinish, RitualAction, StagePhase } from '../../src/game/director';
+import { isStationary, TouchSample } from '../../src/game/gesture';
+import { accumulatedTurn, hitTestHotspot, pointInHotspot, RitualHotspot, RitualHotspotId } from '../../src/game/ritualInput';
 import { sfx, preloadSfx, unloadSfx } from '../../src/game/audio';
 import { ensureSettled, store } from '../../src/game/context';
 import { consumeQuotaForRitual, DEV_UNLIMITED_SMOKING } from '../../src/game/ritualEconomy';
@@ -12,41 +10,54 @@ import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
 import { newLighter } from '../../src/domain/lighter';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
 
-// 阶段 → HUD 衬线大字（电影化层）
-const PHASE_LABEL: Record<string, string> = {
-  PICK: '备火', STRIKE: '搓火', LIGHT: '点烟', SMOKE: '吸一口', STUB: '掐灭', ARCHIVE: '熄灯',
+const PHASE_UI: Record<StagePhase, { label: string; eyebrow: string; primary: string; target: RitualHotspotId | '' }> = {
+  PICK: { label: '备火', eyebrow: 'TOUCH THE OBJECT', primary: '拿起打火机', target: 'lighter' },
+  STRIKE: { label: '搓火', eyebrow: 'SWIPE THE WHEEL', primary: '搓出火来', target: 'wheel' },
+  LIGHT: { label: '点烟', eyebrow: 'BRING PAPER TO FLAME', primary: '靠近并点燃', target: 'cigarette' },
+  SMOKE: { label: '吸一口', eyebrow: 'HOLD · RELEASE · BREATHE', primary: '按住吸一口', target: 'cigarette' },
+  STUB: { label: '掐灭', eyebrow: 'TURN IN THE ASHTRAY', primary: '按住掐灭', target: 'ashtray' },
+  ARCHIVE: { label: '熄灯', eyebrow: 'THE LIGHT IS OUT', primary: '', target: '' },
+};
+const coord = (a: any, b: any) => (a === undefined || a === null ? b : a);
+const pointOf = (e: any, changed = false) => {
+  const list = changed ? e.changedTouches : e.touches;
+  const p = list && list[0] ? list[0] : (e.changedTouches && e.changedTouches[0]);
+  return p ? { x: coord(p.x, p.clientX), y: coord(p.y, p.clientY) } : null;
 };
 
-// 手写 nullish 兜底：?? 是 ES2020 语法，IDE 编译产物不降级，真机 JS 引擎报 SyntaxError（全项目禁用 ?./??/||=）
-const coord = (a: any, b: any) => (a === undefined || a === null ? b : a);
-
 Page({
-  data: { hint: '', metaText: '', phaseLabel: '', smoking: false, burnPct: 0, puffs: 0, ashPct: 0 },
+  data: {
+    hint: '', metaText: '', phaseLabel: '', phase: 'PICK' as StagePhase,
+    smoking: false, burnPct: 0, puffs: 0, ashPct: 0, statusBarH: 20,
+    guideEyebrow: PHASE_UI.PICK.eyebrow, primaryLabel: PHASE_UI.PICK.primary,
+    guideOpen: true, moreOpen: false,
+    showHotspot: false, hotspotX: 0, hotspotY: 0, hotspotSize: 0,
+    summary: null as any, exitConfirm: false,
+  },
   engine: null as Engine | null,
   stage: null as RitualStage | null,
   director: null as Director | null,
-  samples: [] as TouchSample[],
-  sceneId: SCENES[0].id,
-  pendingCigId: 'baiqiao',
-  allowed: false,
-  consumed: false,
-  destroyed: false,
-  cigSpec: null as any,
-  holdTimer: null as any,
-  holding: false,
-  hudAcc: 0,
-  btnHolding: false,   // 左侧"深吸一口"按钮按住态（与画布按住态互不影响）
+  samples: [] as TouchSample[], hotspots: [] as RitualHotspot[],
+  viewportW: 0, viewportH: 0, sceneId: SCENES[0].id, pendingCigId: 'baiqiao',
+  allowed: false, consumed: false, destroyed: false, archiving: false, exitAfterArchive: false,
+  cigSpec: null as any, lighterSpec: null as any,
+  holdTimer: null as any, lightTimer: null as any, fallbackTimer: null as any,
+  holding: false, fallbackHolding: false, suppressFallbackTap: false,
+  ignitionHolding: false,
+  touchActive: false, touchTarget: '' as RitualHotspotId | '', touchPhase: 'PICK' as StagePhase,
+  lightContactAt: 0, hudAcc: 0, consumePromise: null as Promise<boolean> | null,
+  loadPromise: null as Promise<void> | null,
 
-  async onLoad(query: any) {
+  onLoad(query: any) {
+    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    this.setData({ statusBarH: win.statusBarHeight || 20, metaText: SCENES[0].openingCopy });
+    this.loadPromise = this.prepareAccess(query);
+  },
+
+  async prepareAccess(query: any) {
     const save = await ensureSettled();
     const cigId = (query.cigId as string) || save.inventory.activeCigId;
-    // 入场只校验资格；真正扣配额/库存发生在点燃瞬间（SMOKE，烟支着火），未点燃退出不扣
-    // 开发放量开关打开时资格校验全短路（开发期频繁测试）
-    const allowed = DEV_UNLIMITED_SMOKING
-      ? true
-      : (cigId === 'baiqiao'
-          ? !save.quota.dayUsed
-          : (save.inventory.cigCounts[cigId] || 0) > 0);
+    const allowed = DEV_UNLIMITED_SMOKING ? true : (cigId === 'baiqiao' ? !save.quota.dayUsed : (save.inventory.cigCounts[cigId] || 0) > 0);
     if (!allowed) {
       wx.showToast({ title: cigId === 'baiqiao' ? '今天的额度用完了' : '库存里没有这支烟', icon: 'none' });
       setTimeout(() => wx.navigateBack(), 800);
@@ -54,239 +65,263 @@ Page({
     }
     this.pendingCigId = cigId;
     this.allowed = true;
-    this.setData({ metaText: SCENES[0].openingCopy });
   },
 
-  /** 阶段切换副作用：音效/开合盖/扣费/HUD 标签（从 onPhase 回调抽出便于诊断） */
-  onPhase(p: string, stage: RitualStage, lighterSpec: any) {
-    sfx.phase(p);
+  onPhase(phase: StagePhase, stage: RitualStage, lighterSpec: any) {
+    sfx.phase(phase);
+    stage.setPhasePose(phase);
     if (lighterSpec.kind === 'kerosene') {
-      if (p === 'STRIKE') { stage.lighter.setLidOpen(true); sfx.lighterOpen(); }   // 开盖一声叮
-      if (p === 'ARCHIVE') stage.lighter.setLidOpen(false);
+      if (phase === 'STRIKE') { stage.lighter.setLidOpen(true); sfx.lighterOpen(); }
+      if (phase === 'ARCHIVE') stage.lighter.setLidOpen(false);
     }
-    if (p === 'SMOKE' && !this.consumed) this.consumeOnLight();   // 点燃（进入 SMOKE）才扣额度；SMOKE 每场仅进入一次
-    this.setData({ phaseLabel: PHASE_LABEL[p] || '', smoking: p === 'SMOKE' });
+    if (phase === 'SMOKE' && !this.consumePromise) this.consumePromise = this.consumeOnLight();
+    const ui = PHASE_UI[phase];
+    this.setData({ phase: phase, phaseLabel: ui.label, guideEyebrow: ui.eyebrow, primaryLabel: ui.primary, smoking: phase === 'SMOKE', moreOpen: false });
+    setTimeout(() => { if (!this.destroyed) this.syncHotspots(ui.target); }, 300);
   },
 
   async onReady() {
+    try {
+      await this.initReady();
+    } catch (error: any) {
+      console.error('ritual v2 init failed:', error && (error.message || String(error)), error && error.stack ? error.stack : '');
+      this.setData({ hint: '画面没有点亮，请返回后重试' });
+    }
+  },
+
+  async initReady() {
+    if (this.loadPromise) await this.loadPromise;
     if (!this.allowed || this.director) return;
     preloadSfx();
     const save = await ensureSettled();
     if (this.destroyed) return;
     const cigSpec = cigById(this.pendingCigId);
-    this.cigSpec = cigSpec;
     const lighterSpec = lighterById(save.inventory.activeLighterId);
-    // 打火机磨损从存档带入（找不到对应个体则按规格新建兜底）
+    this.cigSpec = cigSpec; this.lighterSpec = lighterSpec;
     const initialLighter = save.inventory.lighters.find((l) => l.specId === save.inventory.activeLighterId) || newLighter(lighterSpec);
-
-    let canvas: any;
-
-    try {
-      canvas = await acquireWebglCanvas(this, '#gl');
-    } catch (e) {
-      console.error('ritual canvas acquire failed', e);
-      this.setData({ hint: '画布获取失败' });
-      return;
-    }
+    const canvas = await acquireWebglCanvas(this, '#gl');
     if (this.destroyed) return;
-    let engine: Engine, stage: RitualStage, director: Director;
-    const tier = { dpr: 2, ssaa: 1 };   // try 外可见（性能降档回调在 start 处引用）
-    try {
-      engine = new Engine(canvas);
-      // 画质管线对齐首页 pack 舞台（sRGB+ACES 治发灰发白）；全屏页按机型走 SSAA 梯位（低配自动让路）
-      engine.setupQualityPipeline(1.0);   // 曝光回基准，配合主光下压治烟身过曝
-      const t = engine.pickFullscreenQuality();
-      tier.dpr = t.dpr; tier.ssaa = t.ssaa;
-      engine.applyBufferScale(tier.dpr, tier.ssaa);
-      stage = await RitualStage.create(engine.scene, engine.camera, cigSpec, lighterSpec);   // 打火机 GLB 异步装配（加载失败内部回落 procedural）
-      stage.fx.setSizeFactor(canvas.height * 0.5);   // 粒子尺寸基准跟缓冲高度（SSAA/降档后重设）
-      director = new Director({
-        cigSpec, lighterSpec, initialLighter,
-        onHint: (text) => this.setData({ hint: text }),
-        onPhase: (p) => { this.onPhase(p, stage, lighterSpec); },
-        onFinish: (r) => this.archive(r),
-      });
-    } catch (e: any) {
-      // 诊断：Three 初始化异常在此被吞成 {}，显式打 message 定位
-      console.error('ritual init failed:', e && (e.message || String(e)), e && e.stack ? e.stack.split('\n')[1] : '');
-      throw e;
-    }
+    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    const viewportW = win.windowWidth;
+    const viewportH = win.windowHeight;
+    const engine = new Engine(canvas, viewportW, viewportH);
+    engine.setupQualityPipeline(1.0);
+    const tier = engine.pickFullscreenQuality();
+    engine.applyBufferScale(tier.dpr, tier.ssaa);
+    const stage = await RitualStage.create(engine.scene, engine.camera, cigSpec, lighterSpec);
+    stage.fx.setSizeFactor(viewportH * .5);
+    this.viewportW = viewportW; this.viewportH = viewportH;
+    const director = new Director({
+      cigSpec: cigSpec, lighterSpec: lighterSpec, initialLighter: initialLighter,
+      onHint: (text) => this.setData({ hint: text }),
+      onPhase: (phase) => this.onPhase(phase, stage, lighterSpec),
+      onFinish: (result) => this.archive(result),
+    });
     this.engine = engine; this.stage = stage; this.director = director;
+    this.syncHotspots('lighter');
 
     engine.start((dt, t) => {
       director.frame(dt);
       stage.cig.update(director.cig, director.inhaling, t);
-      stage.updateCamera(dt, t, director.inhaling);   // 微呼吸 + 吸气 push-in（只动相机不改取景）
-
+      stage.updateCamera(dt, t, director.inhaling);
       if (director.lighterLit) stage.fx.emitFlame(stage.lighter.wickWorld(), dt);
-      const emberTip = stage.cig.emberTipWorld();
-      if (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') {
-        stage.fx.emitSideStream(emberTip, dt);
-      }
-      const glow = (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') ? (director.inhaling ? 1.4 : 0.5) : 0;
-      stage.update(dt, t, glow, director.lighterLit);   // lighterLit：火苗瞬态照亮烟纸/机身
-
-      // HUD 燃烧状态节流同步（0.5s 一次，严禁每帧 setData）
+      if (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') stage.fx.emitSideStream(stage.cig.smokeTipWorld(), dt);
+      const glow = (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') ? (director.inhaling ? 1.4 : .5) : 0;
+      stage.update(dt, t, glow, director.lighterLit);
       this.hudAcc += dt;
-      if (this.hudAcc >= 0.5) {
+      if (this.hudAcc >= .5) {
         this.hudAcc = 0;
         const cig = director.cig;
-        this.setData({
-          burnPct: Math.min(100, Math.round(cig.burn * 100)),
-          puffs: cig.puffs,
-          ashPct: Math.min(100, Math.round((cig.ashSegments / (cigSpec.ashSegments || 1)) * 100)),
-        });
+        this.setData({ burnPct: Math.min(100, Math.round(cig.burn * 100)), puffs: cig.puffs, ashPct: Math.min(100, Math.round(cig.ashSegments / (cigSpec.ashSegments || 1) * 100)) });
       }
     }, () => {
-      // 性能看门狗降档：关超采样保帧率 + 粒子发射率减半，尺寸基准随缓冲高度同步
-      engine.applyBufferScale(tier.dpr, 1);
-      stage.fx.setPower(0.5);
-      stage.fx.setSizeFactor(canvas.height * 0.5);
+      engine.applyBufferScale(tier.dpr, 1); stage.fx.setPower(.5); stage.fx.setSizeFactor(viewportH * .5);
     });
   },
 
-  async consumeOnLight() {
-    const ok = await consumeQuotaForRitual(this.pendingCigId);
-    if (ok) { this.consumed = true; }
-    else {
-      wx.showToast({ title: '额度不足', icon: 'none' });
-      wx.navigateBack();
-    }
+  syncHotspots(target?: RitualHotspotId | '') {
+    if (!this.stage || !this.viewportW || !this.viewportH) return;
+    this.hotspots = this.stage.projectHotspots(this.viewportW, this.viewportH);
+    const id = target === undefined ? PHASE_UI[this.data.phase as StagePhase].target : target;
+    const spot = this.hotspots.find((item) => item.id === id);
+    this.setData(spot ? { showHotspot: true, hotspotX: spot.x, hotspotY: spot.y, hotspotSize: spot.radius * 2 } : { showHotspot: false });
   },
+  debugHotspots() { if (this.stage) this.hotspots = this.stage.projectHotspots(this.viewportW, this.viewportH); return this.hotspots; },
+  debugAssets() { return this.stage ? this.stage.debugAssets() : null; },
 
+  dispatch(action: RitualAction) { return this.director ? this.director.onAction(action) : { accepted: false }; },
   onTouchStart(e: any) {
-    this.holding = false;   // 上一手势的按住态不得泄漏到新手势（吞手势修复）
-    const t0 = e.touches[0];
-    this.samples = [{ x: coord(t0.x, t0.clientX), y: coord(t0.y, t0.clientY), t: Date.now() }];
-    // 兼容：真机 canvas 触摸事件给 x/y；automator 合成事件给 clientX/clientY（coord 手写 nullish 兜底，?? 真机不认）
-    clearTimeout(this.holdTimer);
-    this.holdTimer = setTimeout(() => {          // 按住 200ms 不动 → 吸气开始
-      const last = this.samples[this.samples.length - 1];
-      if (last) this.samples.push({ x: last.x, y: last.y, t: Date.now() });  // 合成当前时刻样本：以真实时程判按住
-      if (!isStationary(this.samples, 180)) return;
-      this.holding = true;
-      sfx.inhale();
-      if (this.director) this.director.onGesture({ kind: 'inhale-start' });
-    }, 200);
+    if (!this.director || !this.stage || this.data.summary || this.data.exitConfirm) return;
+    const p = pointOf(e); if (!p) return;
+    this.touchActive = true; this.holding = false; this.touchPhase = this.director.phase;
+    this.samples = [{ x: p.x, y: p.y, t: Date.now() }];
+    this.hotspots = this.stage.projectHotspots(this.viewportW, this.viewportH);
+    const allowed: Record<StagePhase, RitualHotspotId[]> = { PICK: ['lighter'], STRIKE: ['wheel'], LIGHT: ['cigarette','ember'], SMOKE: ['cigarette','ember','ashtray'], STUB: ['ashtray'], ARCHIVE: [] };
+    const hit = hitTestHotspot(this.hotspots, p.x, p.y, allowed[this.touchPhase]);
+    this.touchTarget = hit ? hit.id : '';
+    clearTimeout(this.holdTimer); clearTimeout(this.lightTimer);
+    if (this.touchPhase === 'LIGHT' && (this.touchTarget === 'cigarette' || this.touchTarget === 'ember')) this.dispatch({ type: 'lightStart' });
+    if (this.touchPhase === 'SMOKE' && (this.touchTarget === 'cigarette' || this.touchTarget === 'ember')) {
+      this.holdTimer = setTimeout(() => {
+        if (!this.touchActive || !isStationary(this.samples, 180)) return;
+        this.holding = true; sfx.inhale(); this.dispatch({ type: 'inhaleStart' });
+      }, 220);
+    }
   },
   onTouchMove(e: any) {
-    const t = e.touches[0];
-    this.samples.push({ x: coord(t.x, t.clientX), y: coord(t.y, t.clientY), t: Date.now() });
+    if (!this.touchActive) return;
+    const p = pointOf(e); if (!p) return;
+    this.samples.push({ x: p.x, y: p.y, t: Date.now() });
+    if (this.touchPhase === 'LIGHT' && (this.touchTarget === 'cigarette' || this.touchTarget === 'ember')) {
+      const wick = this.hotspots.find((item) => item.id === 'wick') || null;
+      if (pointInHotspot(wick, p.x, p.y, 1.55)) {
+        if (!this.lightContactAt) {
+          this.lightContactAt = Date.now();
+          this.setData({ hint: '稳住，等火焰贴上烟纸' });
+          this.lightTimer = setTimeout(() => { if (this.touchActive) this.commitLight(); }, 450);
+        }
+      } else {
+        this.lightContactAt = 0; clearTimeout(this.lightTimer);
+      }
+    }
+    if (this.samples.length > 1 && !isStationary(this.samples, 0)) clearTimeout(this.holdTimer);
   },
   onTouchEnd(e: any) {
-    clearTimeout(this.holdTimer);
-    const d = this.director, st = this.stage;
-    if (!d || !st) return;
-    if (this.holding) {                          // 按住结束 → 呼出
-      this.holding = false;
-      sfx.exhaleSoft();
-      d.onGesture({ kind: 'inhale-end' });
+    if (!this.touchActive || !this.director || !this.stage) return;
+    this.touchActive = false; clearTimeout(this.holdTimer); clearTimeout(this.lightTimer);
+    const p = pointOf(e, true) || (this.samples.length ? this.samples[this.samples.length - 1] : null);
+    if (p) this.samples.push({ x: p.x, y: p.y, t: Date.now() });
+    if (this.holding) {
+      this.holding = false; this.dispatch({ type: 'inhaleEnd' }); sfx.exhaleSoft();
+      if (!this.ignitionHolding) this.stage.fx.emitExhale(this.stage.exhaleOrigin, RitualStage.swipeToDir(0, -1), this.cigSpec, .7);
+      this.ignitionHolding = false;
       return;
     }
-    const g = classify(this.samples);
-    if (g.kind === 'strike') {
-      const before = d.phase;
-      if (before === 'PICK' || before === 'STRIKE') { st.lighter.onStrike(); sfx.wheel(); } // 只在搓轮语境给击打反馈
-      d.onGesture(g);
-      if (before === 'STRIKE' && d.phase === 'STRIKE') st.fx.emitSparks(st.lighter.wheelWorld()); // 打不着也有火星
+    const first = this.samples[0], last = this.samples[this.samples.length - 1] || first;
+    const dx = last.x - first.x, dy = last.y - first.y, dist = Math.sqrt(dx * dx + dy * dy);
+    if (this.touchPhase === 'PICK' && this.touchTarget === 'lighter' && (dist < 24 || dy < -38)) this.dispatch({ type: 'pickLighter' });
+    else if (this.touchPhase === 'STRIKE' && this.touchTarget === 'wheel' && dy < -55 && Date.now() - first.t < 520) this.performStrike();
+    else if (this.touchPhase === 'LIGHT' && this.director.phase === 'LIGHT') this.setData({ hint: '从烟身拖向火苗，并停住半秒' });
+    else if (this.touchPhase === 'SMOKE') {
+      const tray = this.hotspots.find((item) => item.id === 'ashtray') || null;
+      if ((this.touchTarget === 'cigarette' || this.touchTarget === 'ember') && pointInHotspot(tray, last.x, last.y, 1.15)) this.dispatch({ type: 'beginStub' });
+      else if ((this.touchTarget === 'cigarette' || this.touchTarget === 'ember') && dist < 18) this.performFlick();
+      else if (dist > 30) this.performExhale(dx, dy);
+    } else if (this.touchPhase === 'STUB' && this.touchTarget === 'ashtray') {
+      const tray = this.hotspots.find((item) => item.id === 'ashtray');
+      const turn = tray ? accumulatedTurn(this.samples, tray) : 0;
+      this.dispatch({ type: 'stubTurn', radians: turn });
+      if (turn >= Math.PI) this.dispatch({ type: 'stubCommit' }); else this.setData({ hint: '沿烟灰缸捻过半圈' });
     }
-    if (g.kind === 'flick') {
-      const dropped = Math.max(1, d.flickAsh());
-      st.fx.emitAshFall(st.cig.emberTipWorld(), dropped);   // 烟灰从烟顶抖落
-      sfx.ashFall();
-    }
-    if (g.kind === 'exhale') {
-      const lit = d.cig.phase === 'burning' || d.cig.phase === 'inhaling';
-      if (lit && this.cigSpec) {
-        const dir = RitualStage.swipeToDir(g.dx, g.dy);
-        st.fx.emitExhale(st.exhaleOrigin, dir, this.cigSpec, 1);
-        sfx.exhale();
-      }
-      d.onGesture(g);   // 无论是否点着都交给导演（dy>120 → STUB 路径依赖于此）
-    }
+    this.touchTarget = ''; this.lightContactAt = 0;
   },
 
-  /** —— 左侧竖排按钮：与手势走同一条导演管线，按相位自动生效/忽略 —— */
-
-  /** 深吸一口（按住）：LIGHT=点燃、SMOKE=吸气、STUB=掐灭收尾，touchend 收口 */
-  onBtnHoldStart() {
-    const d = this.director; if (!d) return;
-    if (d.phase !== 'LIGHT' && d.phase !== 'SMOKE' && d.phase !== 'STUB') return;
-    this.btnHolding = true;
-    sfx.inhale();
-    d.onGesture({ kind: 'inhale-start' });
+  commitLight() {
+    if (!this.director || this.director.phase !== 'LIGHT') return;
+    this.holding = true; this.ignitionHolding = true; sfx.inhale(); this.dispatch({ type: 'lightCommit' });
   },
-  onBtnHoldEnd() {
-    if (!this.btnHolding) return;
-    this.btnHolding = false;
-    const d = this.director; if (!d) return;
-    sfx.exhaleSoft();
-    d.onGesture({ kind: 'inhale-end' });
+  performStrike() {
+    if (!this.director || !this.stage || this.director.phase !== 'STRIKE') return;
+    this.stage.lighter.onStrike(); sfx.wheel();
+    this.dispatch({ type: 'strike' });
+    if (this.director.phase === 'STRIKE') this.stage.fx.emitSparks(this.stage.lighter.wheelWorld());
   },
-
-  /** 弹灰（轻点）：烟灰从烟顶抖落 */
-  onBtnFlick() {
-    const d = this.director, st = this.stage; if (!d || !st) return;
-    if (d.phase !== 'SMOKE') return;
-    const dropped = Math.max(1, d.flickAsh());
-    st.fx.emitAshFall(st.cig.emberTipWorld(), dropped);
-    sfx.ashFall();
+  performFlick() {
+    if (!this.stage) return;
+    const result = this.dispatch({ type: 'flickAsh' });
+    if (!result.accepted) return;
+    this.stage.fx.emitAshFall(this.stage.cig.emberTipWorld(), Math.max(1, result.ashDropped || 0)); sfx.ashFall();
+  },
+  performExhale(dx: number, dy: number) {
+    if (!this.stage || !this.cigSpec) return;
+    this.dispatch({ type: 'exhale', dx: dx, dy: dy });
+    this.stage.fx.emitExhale(this.stage.exhaleOrigin, RitualStage.swipeToDir(dx, dy), this.cigSpec, 1); sfx.exhale();
   },
 
-  /** 吐烟圈（轻点，向上吐） */
-  onBtnSmokeRing() {
-    const d = this.director, st = this.stage; if (!d || !st || !this.cigSpec) return;
-    if (d.phase !== 'SMOKE') return;
-    if (d.cig.phase === 'burning' || d.cig.phase === 'inhaling') {
-      st.fx.emitExhale(st.exhaleOrigin, RitualStage.swipeToDir(0.35, 1), this.cigSpec, 1);
-      sfx.exhale();
+  toggleGuide() { this.setData({ guideOpen: !this.data.guideOpen }); },
+  toggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
+  onFallbackStart() {
+    this.suppressFallbackTap = false; clearTimeout(this.fallbackTimer);
+    if (!this.director) return;
+    if (this.director.phase === 'SMOKE') {
+      this.fallbackTimer = setTimeout(() => { this.fallbackHolding = true; this.suppressFallbackTap = true; sfx.inhale(); this.dispatch({ type: 'inhaleStart' }); }, 220);
+    } else if (this.director.phase === 'STUB') {
+      this.fallbackTimer = setTimeout(() => {
+        this.fallbackHolding = true; this.suppressFallbackTap = true;
+        this.dispatch({ type: 'stubTurn', radians: Math.PI });
+        this.dispatch({ type: 'stubCommit' });
+      }, 500);
     }
   },
-
-  /** 掐灭（轻点）：SMOKE → STUB → 掐灭收尾归档，一次完成 */
-  onBtnStub() {
-    const d = this.director; if (!d) return;
-    if (d.phase !== 'SMOKE') return;
-    d.onGesture({ kind: 'strike' });         // 与下滑手势同路径：SMOKE → STUB
-    d.onGesture({ kind: 'inhale-start' });   // STUB → stubOut → ARCHIVE
+  onFallbackEnd() {
+    clearTimeout(this.fallbackTimer);
+    if (this.fallbackHolding && this.director && this.director.phase === 'SMOKE') {
+      this.dispatch({ type: 'inhaleEnd' }); sfx.exhaleSoft();
+      if (this.stage) this.stage.fx.emitExhale(this.stage.exhaleOrigin, RitualStage.swipeToDir(0, -1), this.cigSpec, .7);
+    }
+    this.fallbackHolding = false;
   },
+  onFallbackTap() {
+    if (this.suppressFallbackTap || !this.director) { this.suppressFallbackTap = false; return; }
+    if (this.director.phase === 'PICK') this.dispatch({ type: 'pickLighter' });
+    else if (this.director.phase === 'STRIKE') this.performStrike();
+    else if (this.director.phase === 'LIGHT') this.commitLight();
+  },
+  fallbackFlick() { this.performFlick(); },
+  fallbackRing() { this.performExhale(30, -100); },
+  fallbackStub() { this.dispatch({ type: 'beginStub' }); },
 
-  /** 打火机磨损回写（仪式结束与退出时都写，幂等替换） */
+  async consumeOnLight(): Promise<boolean> {
+    const ok = await consumeQuotaForRitual(this.pendingCigId);
+    if (ok) this.consumed = true;
+    else { wx.showToast({ title: '额度不足', icon: 'none' }); wx.navigateBack(); }
+    return ok;
+  },
   async persistLighterWear() {
-    const d = this.director;
-    if (!d) return;
-    const wear = d.lighter;
-    await store.mutate((x) => ({
-      ...x,
-      inventory: { ...x.inventory, lighters: x.inventory.lighters.map((l) => (l.specId === wear.specId ? wear : l)) },
-    }));
+    const director = this.director; if (!director) return;
+    const wear = director.lighter;
+    await store.mutate((x) => ({ ...x, inventory: { ...x.inventory, lighters: x.inventory.lighters.map((l) => l.specId === wear.specId ? wear : l) } }));
   },
-
-  async archive(r: { cig: any; seconds: number }) {
-    if (!this.consumed) return;   // 未点燃的会话不落灰缸（防御：SMOKE 扣费失败/未完成时不归档）
+  async archive(result: DirectorFinish) {
+    if (this.archiving) return;
+    this.archiving = true;
+    const consumed = this.consumePromise ? await this.consumePromise : this.consumed;
+    if (!consumed) { this.archiving = false; return; }
     sfx.stub();
-    await this.persistLighterWear();   // 先回写磨损，再记灰缸（mutate 队列串行化）
-    const save = await ensureSettled();
+    await this.persistLighterWear();
     await store.mutate((d) => ({
       ...d,
-      ashtray: [...d.ashtray, {
-        day: d.quota.currentDay, ts: Date.now(),
-        cigId: this.pendingCigId, lighterId: d.inventory.activeLighterId,
-        puffs: r.cig.puffs, seconds: r.seconds, sceneId: this.sceneId,
-      }],
+      ashtray: [...d.ashtray, { day: d.quota.currentDay, ts: Date.now(), cigId: this.pendingCigId, lighterId: d.inventory.activeLighterId, puffs: result.cig.puffs, seconds: result.seconds, sceneId: this.sceneId, endedEarly: result.endedEarly }],
     }));
-    this.setData({ hint: '今天的额度用完了，早点休息。' });
-    setTimeout(() => wx.navigateBack(), 2200);
+    if (this.destroyed) return;
+    if (this.exitAfterArchive) { wx.navigateBack(); return; }
+    this.setData({ summary: { puffs: result.cig.puffs, duration: result.seconds >= 60 ? Math.floor(result.seconds / 60) + '分' + result.seconds % 60 + '秒' : result.seconds + '秒', burnPct: Math.round(result.cig.burn * 100), endedEarly: result.endedEarly }, showHotspot: false, guideOpen: false });
   },
 
+  requestExit() {
+    if (!this.director) return wx.navigateBack();
+    if (this.data.summary || this.director.phase === 'ARCHIVE') return this.returnHome();
+    if (this.director.phase === 'SMOKE' || this.director.phase === 'STUB') this.setData({ exitConfirm: true });
+    else this.persistLighterWear().then(() => wx.navigateBack());
+  },
+  cancelExit() { this.setData({ exitConfirm: false }); },
+  confirmExit() {
+    this.setData({ exitConfirm: false }); this.exitAfterArchive = true;
+    if (this.director && !this.director.finishEarly()) wx.navigateBack();
+  },
+  returnHome() { wx.navigateBack(); },
+
   onUnload() {
+    if (this.director && !this.archiving && (this.director.phase === 'SMOKE' || this.director.phase === 'STUB')) {
+      this.exitAfterArchive = true; this.director.finishEarly();
+    }
     this.destroyed = true;
-    clearTimeout(this.holdTimer);
-    this.persistLighterWear();   // 中途退出也保留击打/油耗磨损（fire-and-forget）
+    clearTimeout(this.holdTimer); clearTimeout(this.lightTimer); clearTimeout(this.fallbackTimer);
+    this.persistLighterWear();
     if (this.engine) this.engine.stop();
     if (this.stage) this.stage.dispose();
     disposeSharedSpriteTexture();
     if (this.engine) this.engine.dispose();
-    unloadSfx();   // 释放音效池（雨声循环已由 sfx.phase('ARCHIVE') 停止，此处兜底销毁全部上下文）
+    unloadSfx();
   },
 });

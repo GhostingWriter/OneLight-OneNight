@@ -9,3 +9,17 @@ project.private.config.json
 miniprogram/pages/**/*.js
 miniprogram/components/**/*.js
 miniprogram/app.js
+
+# 自动化生成的过程截图默认不入库，只保留当前版本的精选验收图。
+docs/screenshots/*
+!docs/screenshots/lighter-flame.png
+!docs/screenshots/model-runtime/
+!docs/screenshots/model-runtime/*.png
+!docs/screenshots/ui-v2/
+!docs/screenshots/ui-v2/*.png
+
+# Blender/旧拆件流程的本地工作文件。
+*.blend
+*.blend1
+scripts/lid-angle-*.png
+/lighter-open.glb

@@ -9,7 +9,7 @@ import { makeCorkTexture, makePaperTexture } from './textures';
 import { makeEnvTexture } from './env';
 import { CigSpec } from '../domain/types';
 
-// 品牌皮肤映射（域目录管玩法不管视觉；与 art.wxss 三变体同源取色）
+// 品牌皮肤映射（领域目录只管玩法，Three.js 舞台在此维护视觉取色）。
 interface PackSkin { body: string; band: string; emblem: string; emblemColor: string; nameColor: string }
 const PACK_SKIN: Record<string, PackSkin> = {
   baiqiao: { body: '#C6B795', band: '#A8823C', emblem: 'bridge', emblemColor: '#B23A2E', nameColor: '#4A3420' },

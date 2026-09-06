@@ -9,10 +9,19 @@ import { RitualFX } from './particles';
 import { CigSpec, LighterSpec } from '../domain/types';
 import { makeEnvTexture } from './env';
 import { makeNightDriveBackdropTexture } from './textures';
+import { RitualHotspot } from '../game/ritualInput';
+import { loadAshtrayModel } from './assets/ashtrayModel';
 
-// 点烟页打火机尺寸唯一调节点。lighter.glb 的源高度约 0.682，1.06 倍后与旧 Zippo
-// 在画面中的视觉高度一致；需要放大/缩小时只改这里，不必重导模型。
-export const RITUAL_LIGHTER_SCALE = 1.06;
+// 点烟页模型尺寸的唯一调节点。GLB 加载后已归一化：打火机高度=1，烟灰缸外径=1。
+// 因此只改这里即可调视觉大小，不需要重导模型或改布局中的散落数值。
+export const RITUAL_LIGHTER_SCALE_BY_ID: Record<string, number> = {
+  brass: .72,
+  lighter1: .74,
+  lighter2: .72,
+  lighter3: .72,
+  lighter4: .74,
+};
+export const RITUAL_ASHTRAY_SCALE = .68;
 
 export class RitualStage {
   private keyLight: THREE.SpotLight;      // 前上方柔光主光（上亮下暗的柔和纵向渐变，产品棚拍布光）
@@ -26,15 +35,39 @@ export class RitualStage {
   private camera: THREE.PerspectiveCamera;
   private camBaseZ: number;               // 微呼吸相机基准（fit-to-frame 依赖此距离，只做小幅偏移）
   private pushIn: number;                 // 吸气 push-in 平滑量
+  private ashtray: THREE.Group;
+  private cigBase: THREE.Vector3;
+  private cigTarget: THREE.Vector3;
+  private cigSmokeTarget: THREE.Vector3;
+  private cigScaleTarget: THREE.Vector3;
+  private cigRotXTarget: number;
+  private cigRotZTarget: number;
+  private lighterBase: THREE.Vector3;
+  private lighterTarget: THREE.Vector3;
+  private lighterScaleBase: number;
+  private lighterScaleTarget: THREE.Vector3;
+  private phase: string;
   exhaleOrigin: THREE.Vector3;            // 吐烟发射点：随取景布局算出，ritual 层不再写死坐标
   cig: CigaretteMesh;
   lighter!: LighterMesh;                  // 工厂 create() 异步装配后赋值（GLB 加载是异步；! 为 TS 断言编译期擦除）
   fx: RitualFX;
 
-  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec) {
+  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec, ashtray?: THREE.Group) {
     this.envTex = null;
     this.backdropTex = null;
     this.pushIn = 0;
+    this.ashtray = ashtray || this.buildFallbackAshtray();
+    this.cigBase = new THREE.Vector3();
+    this.cigTarget = new THREE.Vector3();
+    this.cigSmokeTarget = new THREE.Vector3();
+    this.cigScaleTarget = new THREE.Vector3(1, 1, 1);
+    this.cigRotXTarget = 0;
+    this.cigRotZTarget = 0;
+    this.lighterBase = new THREE.Vector3();
+    this.lighterTarget = new THREE.Vector3();
+    this.lighterScaleBase = 1;
+    this.lighterScaleTarget = new THREE.Vector3(1, 1, 1);
+    this.phase = 'PICK';
     this.exhaleOrigin = new THREE.Vector3();
     this.fx = new RitualFX();
     scene.background = new THREE.Color(0x130d09);   // 暖暗棕黑（参考截图定调：暗棕氛围，非纯黑非冷蓝）
@@ -46,8 +79,8 @@ export class RitualStage {
     this.keyTarget = new THREE.Object3D();
     this.keyLight.target = this.keyTarget;
     this.fillLight = new THREE.PointLight(0xd8c2aa, 0.4, 12);   // 左侧弱补光
-    this.emberLight = new THREE.PointLight(0xef3512, 0, 6);          // 烟头火光（偏红高温色）
-    this.flameLight = new THREE.PointLight(0xff9030, 0, 5);          // 火苗瞬态照明（亮橙）
+    this.emberLight = new THREE.PointLight(0xef3512, 0, 2.4);        // 局部烟头火光，不再把整根烟染成橙色
+    this.flameLight = new THREE.PointLight(0xffa24a, 0, 3.2);        // 小范围暖光：保留金属层次，不把烟纸洗成橙色
     const rim = new THREE.DirectionalLight(0x9a8570, 1.0);   // 暖灰轮廓光（后上，平行光与道具距离无关，取景移动不影响入射角）
     rim.position.set(-1.5, 3, -2.5);
     scene.add(this.keyLight, this.keyTarget, this.fillLight, this.emberLight, this.flameLight, rim);
@@ -84,6 +117,21 @@ export class RitualStage {
     const cigY = tipY - CIG_LEN;                          // 组原点在滤嘴底端，烟自原点向上长到烟尖
     this.cig = new CigaretteMesh(cigSpec);
     this.cig.group.position.set(0, cigY, cigZ);
+    this.cigBase.copy(this.cig.group.position);
+    this.cigTarget.copy(this.cigBase);
+    // SMOKE 微距构图：烟从左下斜入，燃烧头停在右侧偏中，为上升烟丝留出半屏空间。
+    // 径向放大而不拉长烟身，既提高烟头像素数，也保留参考图的局部裁切感。
+    const smokeZ = Math.min(camZ - .8, cigZ + .46);
+    const smokeHalfH = tanHalf * (camZ - smokeZ);
+    const smokeHalfW = smokeHalfH * aspect;
+    const smokeAngle = -.93;
+    const smokeTipX = smokeHalfW * .34;
+    const smokeTipY = smokeHalfH * .12;
+    this.cigSmokeTarget.set(
+      smokeTipX + Math.sin(smokeAngle) * CIG_LEN,
+      smokeTipY - Math.cos(smokeAngle) * CIG_LEN,
+      smokeZ,
+    );
     scene.add(this.cig.group);
     // 主光随台面走：前上方往下的棚拍柔光（烟身上亮下暗的纵向渐变）；补光从左开阴影
     this.keyLight.position.set(1.6, cigY + 1.7, cigZ + 1.3);
@@ -91,30 +139,44 @@ export class RitualStage {
     this.fillLight.position.set(-2.2, cigY + 0.2, cigZ + 1.2);
     this.exhaleOrigin.set(0, cigY - 0.25, cigZ - 0.6);   // 吐烟点沿用旧相对位（烟中段前下方）
 
-    // 打火机（配角）装配挪到 create()：GLB 资产异步加载，取景摆放随 lighter 就绪后执行
+    // 打火机（配角）装配挪到 create()；烟灰缸是掐灭阶段的真实交互目标。
+    // Keep the whole tray inside the portrait viewport: it remains peripheral
+    // before STUB, but is still a visible, trustworthy drag target.
+    this.ashtray.scale.setScalar(RITUAL_ASHTRAY_SCALE);
+    this.ashtray.position.set(-0.26, -0.88, 2.42);
+    scene.add(this.ashtray);
     this.fx.addTo(scene);
   }
 
   /** 异步工厂：等打火机资产就位再取景摆位（GLB 异步加载/失败回落 procedural 均在此消化） */
   static async create(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cigSpec: CigSpec, lighterSpec: LighterSpec): Promise<RitualStage> {
-    const s = new RitualStage(scene, camera, cigSpec);
+    const ashtrayPromise = loadAshtrayModel().catch((error: any) => {
+      console.warn('ashtray glb load failed, fallback procedural tray:', error && (error.message || error));
+      return undefined;
+    });
+    const results = await Promise.all([ashtrayPromise, LighterMesh.create(lighterSpec)]);
+    const s = new RitualStage(scene, camera, cigSpec, results[0]);
     // 打火机（配角）：右下三分点、整体入画（右/下缘各留 ≥5%/8% 屏宽/高），z 略近于烟支保体量；
     // lighter.glb 保留源文件原始单位，procedural 资产沿用原比例；两者原点均在底边中心。
-    s.lighter = await LighterMesh.create(lighterSpec);
+    s.lighter = results[1];
     const tanHalf = Math.tan(camera.fov * Math.PI / 360);
     const camZ = camera.position.z;
-    const lScale = lighterSpec.kind === 'kerosene' ? RITUAL_LIGHTER_SCALE : 0.55;
+    const lScale = RITUAL_LIGHTER_SCALE_BY_ID[lighterSpec.id] || .72;
     s.lighter.group.scale.setScalar(lScale);
+    s.lighterScaleBase = lScale;
+    s.lighterScaleTarget.setScalar(lScale);
     const lZ = 2.6;
     const lHalfW = tanHalf * (camZ - lZ) * camera.aspect;
     const lHalfH = tanHalf * (camZ - lZ);
-    const bMinY = lighterSpec.kind === 'kerosene' ? 0 : -0.55;      // 原点在机身后：底缘为负
+    const bMinY = 0;      // 扫描模型统一为底边中心原点；fallback 也遵守同一契约
     const sHalfW = s.lighter.frameHalfW * lScale * 1.08;
     const lx = Math.min(lHalfW * 0.40, lHalfW * 0.90 - sHalfW);   // 先按右三分线摆，宽机压边距时右移钳制
     const ly = -lHalfH * 0.84 - bMinY * lScale;   // 机底缘贴 8% 屏高的下边距线
     s.lighter.group.position.set(lx, ly, lZ);
+    s.lighterBase.copy(s.lighter.group.position);
+    s.lighterTarget.copy(s.lighterBase);
     // 源模型已经按正面取景；不再用大角度侧转改变 lighter.glb 的视觉轮廓。
-    s.lighter.group.rotation.y = lighterSpec.kind === 'kerosene' ? 0 : 0.6;
+    s.lighter.group.rotation.y = 0;
     scene.add(s.lighter.group);
     return s;
   }
@@ -124,16 +186,23 @@ export class RitualStage {
     this.emberLight.position.copy(this.cig.emberTipWorld()); // tipScratch 即取即用，copy 后失效
     // 火光噪声闪烁：双正弦叠加近似烛光抖动（纯周期会读作"呼吸灯"）；冷场下火光加亮（×5）
     const emberFlick = 0.86 + 0.10 * Math.sin(tMs * 0.017) + 0.04 * Math.sin(tMs * 0.047 + 1.1);
-    this.emberLight.intensity = emberIntensity * 5.0 * emberFlick;
+    this.emberLight.intensity = emberIntensity * 2.8 * emberFlick;
     if (flameLit) {
       this.flameLight.position.copy(this.lighter.wickWorld());
-      this.flameLight.intensity = 3.6 * (0.72 + 0.20 * Math.sin(tMs * 0.021) + 0.08 * Math.sin(tMs * 0.055 + 1.3));
+      this.flameLight.intensity = 2.0 * (0.76 + 0.17 * Math.sin(tMs * 0.021) + 0.07 * Math.sin(tMs * 0.055 + 1.3));
     } else {
       this.flameLight.intensity = 0;
     }
     // 背景板 bokeh 缓慢漂移：双轴异周期正弦（约 39s/57s 一循环），振幅 0.16/0.06 远小于出画余量
     this.backdrop.position.x = Math.sin(tMs * 0.00016) * 0.16;
     this.backdrop.position.y = Math.sin(tMs * 0.00011 + 1.2) * 0.06;
+    const poseEase = Math.min(1, dtSec * 4.8);
+    this.cig.group.position.lerp(this.cigTarget, poseEase);
+    this.cig.group.scale.lerp(this.cigScaleTarget, poseEase);
+    this.cig.group.rotation.x += (this.cigRotXTarget - this.cig.group.rotation.x) * poseEase;
+    this.cig.group.rotation.z += (this.cigRotZTarget - this.cig.group.rotation.z) * poseEase;
+    this.lighter.group.position.lerp(this.lighterTarget, poseEase);
+    this.lighter.group.scale.lerp(this.lighterScaleTarget, poseEase);
     this.lighter.update(dtSec);
     this.fx.update(dtSec);
   }
@@ -145,6 +214,97 @@ export class RitualStage {
     this.camera.position.z = this.camBaseZ - this.pushIn;
     this.camera.position.x = Math.sin(tMs * 0.00019) * 0.013;
     this.camera.position.y = Math.sin(tMs * 0.00031 + 2.0) * 0.009;
+  }
+
+  /** 阶段编排只设置目标位，具体过渡在 update 中缓动。 */
+  setPhasePose(phase: string) {
+    this.phase = phase;
+    this.cigTarget.copy(this.cigBase);
+    this.cigScaleTarget.set(1, 1, 1);
+    this.cigRotXTarget = 0;
+    this.cigRotZTarget = 0;
+    this.lighterTarget.copy(this.lighterBase);
+    this.lighterScaleTarget.setScalar(this.lighterScaleBase);
+    if (phase === 'STRIKE' || phase === 'LIGHT') {
+      this.lighterTarget.x -= 0.10;
+      this.lighterTarget.y += 0.08;
+      this.lighterTarget.z += 0.10;
+    }
+    if (phase === 'SMOKE') {
+      this.cigTarget.copy(this.cigSmokeTarget);
+      this.cigScaleTarget.set(1.22, 1, 1.22);
+      this.cigRotXTarget = .11;
+      this.cigRotZTarget = -.93;
+      this.lighterTarget.x += .18;
+      this.lighterTarget.y -= .16;
+      this.lighterTarget.z -= .76;
+      this.lighterScaleTarget.setScalar(this.lighterScaleBase * .58);
+    }
+    if (phase === 'STUB' || phase === 'ARCHIVE') {
+      const stub = this.ashtrayTargetWorld();
+      this.cigTarget.copy(stub);
+      this.cigTarget.y += .04;
+      this.cigRotXTarget = .08;
+      this.cigRotZTarget = -.34;
+      this.lighterTarget.y -= 0.18;
+      this.lighterScaleTarget.setScalar(this.lighterScaleBase * .90);
+    }
+  }
+
+  /** 将真实 3D 锚点投影成逻辑屏幕热区，触摸命中与引导圈共用。 */
+  projectHotspots(width: number, height: number): RitualHotspot[] {
+    const minSide = Math.min(width, height);
+    const spots: RitualHotspot[] = [];
+    const push = (id: any, world: THREE.Vector3, radius: number) => {
+      const projected = world.clone().project(this.camera);
+      spots.push({ id: id, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2, radius: minSide * radius });
+    };
+    const lighterCenter = this.lighter.group.localToWorld(new THREE.Vector3(0, this.lighter.interactionHeight * .46, 0));
+    const cigCenter = this.cig.group.localToWorld(new THREE.Vector3(0, this.phase === 'SMOKE' ? .86 : .62, 0));
+    const ashCenter = this.ashtrayTargetWorld();
+    push('lighter', lighterCenter, .18);
+    push('wheel', this.lighter.wheelWorld().clone(), .10);
+    push('wick', this.lighter.wickWorld().clone(), .10);
+    push('cigarette', cigCenter, .14);
+    push('ember', this.cig.emberTipWorld().clone(), .10);
+    push('ashtray', ashCenter, .19);
+    return spots;
+  }
+
+  /** 自动化验收只读探针：确认命中的是真实 GLB，而不是加载失败 fallback。 */
+  debugAssets() {
+    return {
+      lighter: this.lighter.group.name,
+      lighterHeight: this.lighter.interactionHeight,
+      lighterHalfWidth: this.lighter.frameHalfW,
+      ashtray: this.ashtray.name,
+      ashtrayHeight: (this.ashtray.userData as any).modelHeight || 0,
+    };
+  }
+
+  private ashtrayTargetWorld(): THREE.Vector3 {
+    const stub = this.ashtray.getObjectByName('stub');
+    return stub ? stub.getWorldPosition(new THREE.Vector3()) : this.ashtray.getWorldPosition(new THREE.Vector3());
+  }
+
+  private buildFallbackAshtray(): THREE.Group {
+    const group = new THREE.Group();
+    group.name = 'ashtray';
+    const ceramic = new THREE.MeshStandardMaterial({ color: 0x3e3935, roughness: .38, metalness: .12 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x181412, roughness: .8, metalness: 0 });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.38, .065, 10, 42), ceramic);
+    rim.rotation.x = Math.PI / 2;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.33, .42, .12, 42), ceramic);
+    bowl.position.y = -.055;
+    const well = new THREE.Mesh(new THREE.CircleGeometry(.29, 42), dark);
+    well.rotation.x = -Math.PI / 2;
+    well.position.y = .012;
+    const stub = new THREE.Object3D();
+    stub.name = 'stub';
+    stub.position.y = .04;
+    group.add(bowl, rim, well, stub);
+    group.scale.setScalar(1 / .89);
+    return group;
   }
 
   /** 释放本舞台拥有的资源（粒子系统 + env/背景板/光池纹理）。烟支/打火机网格的 geo/mat 随画布销毁

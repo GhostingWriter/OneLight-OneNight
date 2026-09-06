@@ -1,29 +1,48 @@
 // 打火交互专项检查：lighter.glb 下 STRIKE 火星 / LIGHT 火苗的锚点是否正确
 // （源模型是一体网格，wheel / wick 是 lighterModel.ts 按整体包围盒设置的特效锚点）
 const automator = require('miniprogram-automator');
+const targetLighterId = process.argv[2] || '';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   const mp = await automator.connect({ wsEndpoint: 'ws://localhost:9420' });
+  const snapshot = await mp.evaluate(() => wx.getStorageSync('jiegehuo_save') || null);
   const logs = [];
   mp.on('console', (m) => logs.push({ type: m.type, text: (m.args || []).map(String).join(' ') }));
 
-  await mp.reLaunch('/pages/index/index');
-  await sleep(2000);
-  let page = await mp.currentPage();
-  await mp.evaluate(() => {
-    const d = wx.getStorageSync('jiegehuo_save') || {};
-    d.ageConfirmed = true;
-    wx.setStorageSync('jiegehuo_save', d);
-    Math.random = () => 0.5;
-    globalThis.__page = null;
-  });
-  await page.setData({ ageConfirmed: true, canStart: true }).catch(() => {});
-  const btn = await page.$('.main-btn');
-  await btn.tap();
+  let page;
+  if (targetLighterId) {
+    // Select the requested model in a reversible copy of the save. Going
+    // through the locker makes this diagnostic depend on a recycled page
+    // wrapper in older versions of miniprogram-automator.
+    await mp.evaluate((id) => {
+      const d = wx.getStorageSync('jiegehuo_save');
+      if (!d || !d.inventory) throw new Error('save/inventory missing');
+      d.inventory.activeLighterId = id;
+      if (!d.inventory.lighters.some((item) => item.specId === id)) {
+        d.inventory.lighters.push({ specId: id, strikes: 0, oil: 100, flint: 100, dead: false });
+      }
+      wx.setStorageSync('jiegehuo_save', d);
+    }, targetLighterId);
+    console.log('[select-done]', targetLighterId);
+    await mp.reLaunch('/pkg-ritual/ritual/ritual?cigId=baiqiao');
+  } else {
+    await mp.reLaunch('/pages/index/index');
+    await sleep(2000);
+    page = await mp.currentPage();
+    await mp.evaluate(() => {
+      const d = wx.getStorageSync('jiegehuo_save') || {};
+      d.ageConfirmed = true;
+      wx.setStorageSync('jiegehuo_save', d);
+    });
+    await page.setData({ ageConfirmed: true, canStart: true }).catch(() => {});
+    const btn = await page.$('.main-btn');
+    await btn.tap();
+  }
   await sleep(5000);
   page = await mp.currentPage();
+  await mp.evaluate(() => { Math.random = () => 0.5; globalThis.__page = null; });
   console.log('[page]', page.path);
   if (page.path !== 'pkg-ritual/ritual/ritual') process.exit(1);
 
@@ -53,23 +72,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(800);
 
   const phase = () => mp.evaluate(() => (globalThis.__page && globalThis.__page.director ? globalThis.__page.director.phase : 'no-director'));
-  const gl = await page.$('#gl');
-
-  // PICK → 轻点进 STRIKE
-  await gl.touchstart({ touches: [{ identifier: 0, x: 180, y: 300, clientX: 180, clientY: 300 }], changedTouches: [{ identifier: 0 }], timeStamp: 0 });
-  await gl.touchend({ touches: [], changedTouches: [{ identifier: 0 }], timeStamp: 60 });
+  // Use the page's accessibility fallback for state changes. The close-up camera
+  // above deliberately moves the model, so stale hard-coded touch coordinates
+  // no longer describe the projected lighter/wheel hotspots.
+  await page.callMethod('onFallbackTap');
   await sleep(500);
   console.log('[phase]', await phase());
 
-  // STRIKE：快速上滑（带重试，最多 4 次；火星在 touchend 时发射，抓帧放发射后 300ms）
+  // STRIKE：备用交互与手势共用 performStrike，因此仍覆盖真实火星/点火链路。
   for (let i = 0; i < 4; i++) {
-    await gl.touchstart({ touches: [{ identifier: 0, x: 180, y: 400, clientX: 180, clientY: 400 }], changedTouches: [{ identifier: 0 }], timeStamp: Date.now() });
-    await sleep(60);
-    await gl.touchmove({ touches: [{ identifier: 0, x: 181, y: 340, clientX: 181, clientY: 340 }], changedTouches: [{ identifier: 0 }], timeStamp: Date.now() });
-    await sleep(70);
-    await gl.touchmove({ touches: [{ identifier: 0, x: 182, y: 200, clientX: 182, clientY: 200 }], changedTouches: [{ identifier: 0 }], timeStamp: Date.now() });
-    await sleep(50);
-    await gl.touchend({ touches: [], changedTouches: [{ identifier: 0 }], timeStamp: Date.now() });
+    await page.callMethod('onFallbackTap');
     await sleep(300);
     // 火星存活窗口内抓帧
     await mp.screenshot({ path: 'docs/screenshots/lighter-sparks-' + i + '.png' });
@@ -79,9 +91,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (ph === 'LIGHT') break;
   }
 
-  // LIGHT：火苗已点燃，等粒子长出后抓帧
-  await sleep(600);
-  await mp.screenshot({ path: 'docs/screenshots/lighter-flame.png' });
+  if (await phase() !== 'LIGHT') throw new Error('lighter never reached LIGHT');
+  // LIGHT：火苗已点燃，给连续焰面一个短暂淡入时间。
+  await sleep(350);
 
   // 数值核对：wick/wheel 锚点世界坐标（wickWorld/wheelWorld 共享 scratch 向量，必须立即拷贝）
   const anchors = await mp.evaluate(() => {
@@ -98,8 +110,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
   });
   console.log('[anchors]', JSON.stringify(anchors));
+  if (anchors.phase !== 'LIGHT' || !anchors.lighterLit) throw new Error('runtime flame was not lit');
+  await mp.screenshot({ path: 'docs/screenshots/lighter-flame.png' });
 
   const errs = logs.filter((l) => l.type === 'error' || l.type === 'exception');
   console.log('[errs]', errs.length, errs.slice(0, 3).map((e) => (e.text || '').slice(0, 120)));
+  if (snapshot) await mp.evaluate((saved) => wx.setStorageSync('jiegehuo_save', saved), snapshot);
+  else await mp.evaluate(() => wx.removeStorageSync('jiegehuo_save'));
   await mp.disconnect();
 })().catch((e) => { console.error('FLAME_CHECK_FAIL:', e && (e.message || e)); process.exit(1); });

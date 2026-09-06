@@ -1,6 +1,5 @@
 // 打火机行为封装：统一暴露 wheel/wick 世界坐标与击打反馈动画
 import * as THREE from 'three-platformize';
-import { createBluebox } from './assets/bluebox';
 import { createZippo } from './assets/zippo';
 import { loadLighterModel } from './assets/lighterModel';
 import { LighterSpec } from '../domain/types';
@@ -11,6 +10,7 @@ const INSERT_RISE = 0.24;       // 开盖时内胆升出量（与 zippo.ts 资�
 export class LighterMesh {
   group: THREE.Group;
   frameHalfW: number;           // 取景半宽（含开盖姿态外悬）：舞台右缘让边用
+  interactionHeight: number;    // 热区计算用模型高度（不参与渲染缩放）
   private wheel: THREE.Object3D | undefined;
   private lid: THREE.Object3D | undefined;
   private insert: THREE.Object3D | undefined;
@@ -26,20 +26,16 @@ export class LighterMesh {
   private insSlide: number;     // 内胆当前升出量（zippo 专属：开盖先升胆后甩盖，闭盖反向）
   private insTarget: number;
 
-  /** 异步工厂：煤油机直接展示 lighter.glb（加载失败回落 procedural zippo，仪式不因资产缺席黑屏） */
+  /** 异步工厂：扫描款展示各自 GLB（加载失败回落 procedural zippo，仪式不因资产缺席黑屏）。 */
   static async create(spec: LighterSpec): Promise<LighterMesh> {
     let group: THREE.Group;
     let scan = false;
-    if (spec.kind === 'kerosene') {
-      try {
-        group = await loadLighterModel();
-        scan = true;
-      } catch (e: any) {
-        console.warn('lighter glb load failed, fallback procedural zippo:', e && (e.message || e));
-        group = createZippo();
-      }
-    } else {
-      group = spec.id === 'brass' ? createZippo() : createBluebox();
+    try {
+      group = await loadLighterModel(spec.id);
+      scan = true;
+    } catch (e: any) {
+      console.warn('lighter glb load failed, fallback procedural zippo:', spec.id, e && (e.message || e));
+      group = createZippo();
     }
     return new LighterMesh(spec, group, scan);
   }
@@ -54,7 +50,9 @@ export class LighterMesh {
     this.insTarget = 0;
     this.scanModel = scanModel;
     const assetHalfW = (group.userData as any).frameHalfW;
+    const assetHeight = (group.userData as any).modelHeight;
     this.frameHalfW = scanModel && typeof assetHalfW === 'number' ? assetHalfW : 0.40;
+    this.interactionHeight = scanModel && typeof assetHeight === 'number' ? assetHeight : 1.0;
     this.group = group;
     this.group.scale.setScalar(0.9);
     this.wheel = this.group.getObjectByName('wheel');

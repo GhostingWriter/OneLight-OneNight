@@ -1,0 +1,7 @@
+<view class="dock-wrap">
+  <view class="dock v2-veil">
+    <view class="side" bindtap="left"><view class="glyph">◇</view><view>藏品</view></view>
+    <button class="primary" bindtap="primary"><text>{{primaryLabel}}</text><view class="ember"></view></button>
+    <view class="side" bindtap="right"><view class="glyph">○</view><view>余烬</view></view>
+  </view>
+</view>

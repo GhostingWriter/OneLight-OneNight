@@ -1,16 +1,57 @@
-/* 设计 tokens —— 全站唯一取值来源，页面样式禁止裸写色值 */
+/* V2 语义化设计底座：深夜器物，不再用一套 card 参数包打天下。 */
 page {
-  /* 色 */
-  --bg: #0A0908;          --panel: #141210;      --panel-2: #1B1815;
-  --line: #2E2A24;        --line-hi: rgba(255,255,255,.06);
-  --gold: #D4B06A;        --fire: #FF6A2B;       --ember: #FF3A00;
-  --smoke: #8B92A3;       --paper: #E8DFC8;      --warn: #B03A2E;
-  --ink-hi: #F0E6D2;      --ink: #C9C2B4;        --ink-lo: #A39C8E;
-  /* 稀有度 */
-  --rar-common: #4A4640; --rar-rare: #5A6A8A; --rar-epic: #D4B06A;
-  /* 字阶 rpx */
-  --fs-hero: 64rpx; --fs-title: 40rpx; --fs-body: 30rpx; --fs-sub: 26rpx; --fs-micro: 22rpx;
-  /* 形 */
-  --r-s: 12rpx; --r-m: 20rpx; --r-l: 28rpx;
+  --night-0: #060504;
+  --night-1: #0d0a08;
+  --night-2: #17110d;
+  --veil: rgba(20, 15, 12, .78);
+  --veil-strong: rgba(29, 22, 17, .92);
+  --hairline: rgba(233, 218, 190, .14);
+  --hairline-hi: rgba(255, 245, 226, .26);
+  --brass: #d2a75d;
+  --brass-hi: #f0cf8a;
+  --chrome: #c7c8c5;
+  --paper: #eee5d2;
+  --ember: #e84420;
+  --ember-hi: #ff8751;
+  --smoke: #89909b;
+  --danger: #c95a48;
+  --text-1: #f3ead8;
+  --text-2: #c5baa7;
+  --text-3: #8f877b;
+  --rar-common: #777066;
+  --rar-rare: #7187a6;
+  --rar-epic: #d2a75d;
   --serif: Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
+  --sans: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  --fs-display: 68rpx;
+  --fs-title: 40rpx;
+  --fs-body: 28rpx;
+  --fs-caption: 24rpx;
+  --fs-micro: 20rpx;
+  --radius-sm: 12rpx;
+  --radius-md: 22rpx;
+  --radius-lg: 34rpx;
+  --tap-min: 88rpx;
+  --ease-out: cubic-bezier(.2, .75, .25, 1);
+  --fast: 160ms;
+  --normal: 280ms;
+  --slow: 600ms;
+
+  /* 旧域名保留一轮，供未迁移的渲染/HUD 代码读取。 */
+  --bg: var(--night-0);
+  --panel: var(--night-1);
+  --panel-2: var(--night-2);
+  --line: var(--hairline);
+  --line-hi: var(--hairline-hi);
+  --gold: var(--brass);
+  --fire: var(--ember-hi);
+  --warn: var(--danger);
+  --ink-hi: var(--text-1);
+  --ink: var(--text-2);
+  --ink-lo: var(--text-3);
+  --fs-hero: var(--fs-display);
+  --fs-sub: var(--fs-caption);
+  --r-s: var(--radius-sm);
+  --r-m: var(--radius-md);
+  --r-l: var(--radius-lg);
 }

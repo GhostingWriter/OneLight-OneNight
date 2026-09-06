@@ -3,40 +3,47 @@
 import * as THREE from 'three-platformize';
 import { ParticleSystem, getSmokePuffTexture, getFlameCoreTexture } from './particleCore';
 import { CigSpec } from '../domain/types';
+import { SmokeRibbon } from './smokeRibbon';
+import { FlameEffect } from './flameEffect';
 
 // 吐烟渐变冷端：构造基线与 setColors 重着色共用同一常量（首次吐烟不再悄悄改调色）
 const EXHALE_COLOR_B = 0x7a7e88;
 
 export class RitualFX {
-  sideStream: ParticleSystem;   // 静置阴燃的细烟
+  sideStream: ParticleSystem;   // ribbon 周围极淡的体积烟
+  smokeRibbon: SmokeRibbon;     // 连续阴燃烟丝（主视觉）
   exhale: ParticleSystem;       // 吐烟大团
-  flame: ParticleSystem;        // 打火机火焰（橙焰层）
+  flame: ParticleSystem;        // 火焰上沿的少量飘散亮屑（主体由 flameBody 承担）
+  flameBody: FlameEffect;       // 蓝芯→白热→橙色外焰的连续程序化焰面
   sparks: ParticleSystem;       // 火石火星
   ash: ParticleSystem;          // 烟灰碎屑
 
   constructor() {
     this.flameAcc = 0;   // 类字段初始化器入构造函数（ES2022 类字段真机不支持，全项目禁用）
+    this.flameRequested = false;
+    this.flameOrigin = new THREE.Vector3();
     this.power = 1;
+    this.ribbonRequested = false;
+    this.ribbonOrigin = new THREE.Vector3();
+    this.smokeRibbon = new SmokeRibbon();
+    this.flameBody = new FlameEffect();
     this.sideStream = new ParticleSystem({
-      max: 300, blending: THREE.NormalBlending,
-      colorA: 0xc9ccd4, colorB: 0x565a63, opacity: 0.34,
-      scaleStart: 3, scaleEnd: 30, turbulence: 0.55, gravity: -0.4,
+      max: 36, blending: THREE.NormalBlending,
+      colorA: 0xcdd2da, colorB: 0x696d75, opacity: 0.055,
+      scaleStart: .8, scaleEnd: 3.8, turbulence: 0.18, gravity: -0.30,
       tex: getSmokePuffTexture(),
     });
     this.exhale = new ParticleSystem({
-      max: 500, blending: THREE.NormalBlending,
-      colorA: 0xd8dae0, colorB: EXHALE_COLOR_B, opacity: 0.40,
-      scaleStart: 8, scaleEnd: 72, turbulence: 0.7, gravity: -0.25,
+      max: 300, blending: THREE.NormalBlending,
+      colorA: 0xd8dae0, colorB: EXHALE_COLOR_B, opacity: 0.27,
+      scaleStart: 3.2, scaleEnd: 25, turbulence: 0.48, gravity: -0.23,
       tex: getSmokePuffTexture(),
     });
     this.flame = new ParticleSystem({
-      max: 220, blending: THREE.AdditiveBlending,
-      colorA: 0xfff6c8, colorB: 0xff7a1e, opacity: 0.95,   // 白炽芯→亮橙焰边
-      // 尺寸必须低于着色器 256px 硬上限（旧值 11/7 全被钳在 256 糊成大团——"缩小无效"根因）；
-      // 128px 焰芯贴图 + 纵向拉长不旋转 = 纤细立式焰柱；0.55 起始让相邻粒子融成连续焰体。
-      // 重力只留微量：正重力过大时老粒子被拽回下坠，与上升新粒子叠成"串珠"
-      scaleStart: 0.55, scaleEnd: 0.25, turbulence: 0.04, gravity: 0.1,
-      spin: 0, stretch: 0.48, tex: getFlameCoreTexture(),
+      max: 28, blending: THREE.AdditiveBlending,
+      colorA: 0xfff2b0, colorB: 0xff6718, opacity: 0.72,
+      scaleStart: 0.16, scaleEnd: 0.05, turbulence: 0.08, gravity: -0.06,
+      spin: 0, stretch: 0.38, tex: getFlameCoreTexture(),
     });
     this.sparks = new ParticleSystem({
       max: 90, blending: THREE.AdditiveBlending,
@@ -57,6 +64,8 @@ export class RitualFX {
   }
 
   addTo(scene: THREE.Scene) {
+    this.smokeRibbon.addTo(scene);
+    this.flameBody.addTo(scene);
     for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) scene.add(p.points);
   }
 
@@ -65,41 +74,48 @@ export class RitualFX {
     for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.setSizeFactor(px);
   }
 
-  update(dtSec?: number) { for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.update(dtSec); }
+  update(dtSec?: number) {
+    const dt = dtSec === undefined ? 1 / 60 : dtSec;
+    this.smokeRibbon.update(this.ribbonOrigin, dt, this.ribbonRequested, this.power);
+    this.ribbonRequested = false;
+    this.flameBody.update(this.flameOrigin, dt, this.flameRequested);
+    this.flameRequested = false;
+    for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.update(dt);
+  }
 
   /** 低功耗档（性能看门狗降档联动）：发射率整体乘 p（0~1]，粒子行为/尺寸不变 */
   setPower(p: number) { this.power = p; }
 
   /** 阴燃侧流烟：调用方每帧以概率/间隔调用 */
   emitSideStream(emberTip: THREE.Vector3, dtSec: number) {
-    if (Math.random() < dtSec * 9 * this.power) {   // 平均 ~9 粒/秒（power=1）
-      this.sideStream.spawn(emberTip,
-        new THREE.Vector3((Math.random() - 0.5) * 0.12, 0.55 + Math.random() * 0.3, (Math.random() - 0.5) * 0.05),
-        3.5 + Math.random() * 2.5, 0.7 + Math.random() * 0.5);
-    }
+    this.ribbonOrigin.copy(emberTip);
+    this.ribbonRequested = true;
+    // 阴燃主体完全交给 ribbon；不再生成会在微距画面里膨胀成白云的圆形 puff。
   }
 
   /** 吐烟：dir 为手指滑动方向（单位向量，y 分量至少 0.2） */
   emitExhale(mouth: THREE.Vector3, dir: THREE.Vector3, spec: CigSpec, strength: number) {
-    const n = Math.round((30 + 60 * spec.smokeDensity * strength) * this.power);
+    const n = Math.round((18 + 36 * spec.smokeDensity * strength) * this.power);
     for (let i = 0; i < n; i++) {
-      const jitter = new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.2);
+      const jitter = new THREE.Vector3((Math.random() - 0.5) * 0.20, (Math.random() - 0.5) * 0.10, (Math.random() - 0.5) * 0.13);
       this.exhale.spawn(mouth,
-        dir.clone().multiplyScalar(0.8 + Math.random() * 0.5).add(jitter),
-        2.8 + Math.random() * 2.2, 0.8 + Math.random() * 0.6);
+        dir.clone().multiplyScalar(0.72 + Math.random() * 0.38).add(jitter),
+        2.3 + Math.random() * 1.4, 0.55 + Math.random() * 0.35);
     }
     const [r, g, b] = spec.smokeTint;
     // 重着色立即作用于所有在飞粒子（单烟仪式内无感）；RitualFX 为每页实例，跨仪式不复用
     this.exhale.setColors(new THREE.Color(r, g, b).getHex(), EXHALE_COLOR_B);
   }
 
-  /** 火焰：打火机燃烧期间每帧调用（内部按 120 粒/秒累积发射，低功耗档减半） */
+  /** 火焰：连续焰面每帧跟随 wick；上沿仅以低频率补少量亮屑，避免旧版粒子糊团。 */
   emitFlame(wick: THREE.Vector3, dtSec: number) {
-    this.flameAcc += dtSec * 120 * this.power;
+    this.flameOrigin.copy(wick);
+    this.flameRequested = true;
+    this.flameAcc += dtSec * 8 * this.power;
     while (this.flameAcc >= 1) {
       this.flame.spawn(wick,
-        new THREE.Vector3((Math.random() - 0.5) * 0.06, 0.85 + Math.random() * 0.35, (Math.random() - 0.5) * 0.06),
-        0.22 + Math.random() * 0.2, 0.55 + Math.random() * 0.35);
+        new THREE.Vector3((Math.random() - 0.5) * 0.11, 0.48 + Math.random() * 0.26, (Math.random() - 0.5) * 0.04),
+        0.20 + Math.random() * 0.16, 0.45 + Math.random() * 0.35);
       this.flameAcc -= 1;
     }
   }
@@ -124,8 +140,16 @@ export class RitualFX {
     }
   }
 
-  dispose() { for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.dispose(); }
+  dispose() {
+    this.smokeRibbon.dispose();
+    this.flameBody.dispose();
+    for (const p of [this.sideStream, this.exhale, this.flame, this.sparks, this.ash]) p.dispose();
+  }
 
   private flameAcc: number;
+  private flameRequested: boolean;
+  private flameOrigin: THREE.Vector3;
   private power: number;   // 发射率系数（setPower 调），构造函数置 1
+  private ribbonRequested: boolean;
+  private ribbonOrigin: THREE.Vector3;
 }

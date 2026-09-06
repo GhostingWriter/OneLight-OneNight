@@ -2,6 +2,7 @@
   "appid": "wxd1cbf4ba1b60b3de",
   "compileType": "miniprogram",
   "miniprogramRoot": "miniprogram/",
+  "srcMiniprogramRoot": "miniprogram/",
   "projectname": "jiegehuo",
   "setting": {
     "useCompilerPlugins": [

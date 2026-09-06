@@ -1,0 +1,19 @@
+<view class="poster poster-{{kind}} tone-{{objectId}} {{compact ? 'compact' : ''}}">
+  <image wx:if="{{!imageFailed}}" class="poster-image kind-{{objectId}}" style="transform: scale({{scale}})" mode="aspectFit" src="{{src}}" binderror="onImageError"></image>
+  <view wx:else class="poster-fallback fallback-{{kind}}" style="transform: scale({{scale}})">
+    <block wx:if="{{kind === 'pack'}}">
+      <view class="fallback-pack-lid"></view>
+      <view class="fallback-pack-cigs"><view></view><view></view><view></view></view>
+      <view class="fallback-pack-body"></view>
+    </block>
+    <block wx:else>
+      <view class="fallback-lighter-cap"></view>
+      <view class="fallback-lighter-body"></view>
+    </block>
+  </view>
+  <view wx:if="{{kind === 'pack' && showMark}}" class="poster-mark">
+    <view class="poster-sigil"></view>
+    <view class="poster-name serif">{{name}}</view>
+    <view wx:if="{{caption}}" class="poster-caption">{{caption}}</view>
+  </view>
+</view>

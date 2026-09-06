@@ -2,7 +2,7 @@ import { initialInventory, buyCig, consumeCig, buyLighter, setActive, grantLight
 
 test('初始库存：默认打火机 + 白桥无限（配额款不进库存）', () => {
   const inv = initialInventory();
-  expect(inv.lighters.map((l) => l.specId)).toEqual(['bluebox']);
+  expect(inv.lighters.map((l) => l.specId)).toEqual(['lighter1']);
   expect(inv.cigCounts['baiqiao']).toBeUndefined();
 });
 

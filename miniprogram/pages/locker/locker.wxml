@@ -1,110 +1,47 @@
-<view class="page">
-  <view class="head">仓库 <text class="gold">{{tickets}} 烟票</text></view>
+<view class="locker-page">
+  <view class="ambient"></view>
+  <app-chrome title="藏 品 室" eyebrow="THE CABINET" status-bar-h="{{statusBarH}}"/>
 
-  <!-- 双 Tab：烟支 / 打火机 -->
-  <view class="tabs">
-    <view class="tab {{tab === 'cig' ? 'on' : ''}}" data-tab="cig" bindtap="switchTab">烟 支</view>
-    <view class="tab {{tab === 'ltr' ? 'on' : ''}}" data-tab="ltr" bindtap="switchTab">打 火 机</view>
+  <view class="locker-head">
+    <view class="tabs">
+      <view class="tab {{tab === 'cig' ? 'on' : ''}}" data-tab="cig" bindtap="switchTab">烟 支</view>
+      <view class="tab {{tab === 'ltr' ? 'on' : ''}}" data-tab="ltr" bindtap="switchTab">打 火 机</view>
+    </view>
+    <view class="tickets"><text>{{tickets}}</text> 烟票</view>
   </view>
 
-  <!-- 烟支卡片流 -->
-  <view wx:if="{{tab === 'cig'}}" class="grid">
-    <view wx:for="{{cigs}}" wx:key="id" class="p-card rarity-{{item.rarity}}" data-kind="cig" data-id="{{item.id}}" bindtap="openDetail">
-      <view class="p-edge"></view>
-      <view wx:if="{{item.selected}}" class="p-using">使用中</view>
-      <view class="p-stage">
-        <view class="art-pack art-pack-{{item.id}} mini">
-          <view class="art-stick" style="--flt: {{item.filterColor}}">
-            <view class="art-stick-paper"></view>
-            <view class="art-stick-filter"></view>
-          </view>
-          <view class="art-name">{{item.name}}</view>
+  <view wx:if="{{focus}}" class="focus-stage">
+    <view class="stage-orbit orbit-a"></view><view class="stage-orbit orbit-b"></view>
+    <object-poster wx:if="{{focus.kind === 'cig'}}" class="focus-pack" kind="pack" src="/assets/ui/pack-open.png" object-id="{{focus.id}}" name="{{focus.name}}"/>
+    <object-poster wx:else class="focus-lighter kind-{{focus.id}}" kind="lighter" src="{{focus.poster}}" scale="{{focus.posterScale}}" object-id="{{focus.id}}" show-mark="{{false}}"/>
+    <view class="focus-shadow"></view>
+    <view wx:if="{{focus.selected}}" class="using">正在使用</view>
+  </view>
+
+  <view wx:if="{{focus}}" class="focus-copy">
+    <view class="focus-kicker">{{focus.badge}} · {{focus.statusText}}</view>
+    <view class="focus-name serif">{{focus.name}}</view>
+    <view class="focus-blurb">{{focus.blurb}}</view>
+  </view>
+
+  <scroll-view class="film" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="film-row">
+      <view wx:for="{{tab === 'cig' ? cigs : lighters}}" wx:key="id" class="film-item {{focus.id === item.id ? 'on' : ''}}" data-id="{{item.id}}" bindtap="focusItem">
+        <view class="film-visual">
+          <object-poster wx:if="{{item.kind === 'cig'}}" class="film-pack" kind="pack" compact="{{true}}" src="/assets/ui/pack-open.png" object-id="{{item.id}}" show-mark="{{false}}"/>
+          <object-poster wx:else class="film-lighter kind-{{item.id}}" kind="lighter" compact="{{true}}" scale="{{item.posterScale}}" src="{{item.poster}}" object-id="{{item.id}}" show-mark="{{false}}"/>
         </view>
-      </view>
-      <view class="p-info">
-        <view class="p-name serif">{{item.name}}</view>
-        <view class="p-badge">{{item.rarity === 'common' ? '普通' : item.rarity === 'rare' ? '稀有' : '史诗'}}</view>
-        <view class="p-meta">库存 {{item.count || 0}}</view>
+        <view class="film-name">{{item.name}}</view>
+        <view wx:if="{{item.selected}}" class="film-dot"></view>
       </view>
     </view>
-  </view>
+  </scroll-view>
 
-  <!-- 打火机卡片流 -->
-  <view wx:else class="grid">
-    <view wx:for="{{lighters}}" wx:key="id" class="p-card {{item.kind === 'kerosene' ? 'rarity-epic' : 'rarity-common'}}" data-kind="ltr" data-id="{{item.id}}" bindtap="openDetail">
-      <view class="p-edge"></view>
-      <view wx:if="{{item.selected}}" class="p-using">使用中</view>
-      <view class="p-stage">
-        <view class="art-ltr art-ltr-{{item.id}} mini">
-          <view class="art-ltr-name">{{item.name}}</view>
-        </view>
-      </view>
-      <view class="p-info">
-        <view class="p-name serif">{{item.name}}</view>
-        <view class="p-badge">{{item.kind === 'disposable' ? '一次性' : '煤油防风'}}</view>
-        <view class="p-meta">{{item.statusText}}</view>
-      </view>
-    </view>
+  <view wx:if="{{focus}}" class="action-rail v2-veil">
+    <view class="info-btn" bindtap="showInfo">资料</view>
+    <button class="v2-action primary" bindtap="primaryAction" disabled="{{focus.actionDisabled}}">{{focus.actionLabel}}</button>
   </view>
-
   <view class="health-warn">吸烟有害健康</view>
 
-  <!-- 详情弹层：遮罩 + 底部升起大卡 -->
-  <view wx:if="{{detail}}" class="mask">
-    <view class="sheet">
-      <view class="sheet-close" bindtap="closeDetail">✕</view>
-
-      <view class="sheet-stage">
-        <block wx:if="{{detail.kind === 'cig'}}">
-          <view class="art-pack art-pack-{{detail.id}}">
-            <view class="art-stick" style="--flt: {{detail.filterColor}}">
-              <view class="art-stick-paper"></view>
-              <view class="art-stick-filter"></view>
-            </view>
-            <view class="art-name">{{detail.name}}</view>
-          </view>
-        </block>
-        <block wx:else>
-          <view class="art-ltr art-ltr-{{detail.id}}">
-            <view class="art-ltr-name">{{detail.name}}</view>
-          </view>
-        </block>
-      </view>
-
-      <view class="sheet-name serif">{{detail.name}}</view>
-      <view class="sheet-tags">
-        <text wx:if="{{detail.kind === 'cig'}}" class="sheet-tag">{{detail.rarity === 'common' ? '普通' : detail.rarity === 'rare' ? '稀有' : '史诗'}}</text>
-        <text wx:else class="sheet-tag">{{detail.kind === 'disposable' ? '一次性' : '煤油防风'}}</text>
-      </view>
-      <view class="sheet-blurb">{{detail.blurb}}</view>
-
-      <view class="sheet-rows">
-        <block wx:if="{{detail.kind === 'cig'}}">
-          <view class="row"><text class="row-l">库存</text><text class="row-v">{{detail.count || 0}}</text></view>
-          <view class="row"><text class="row-l">燃烧</text><text class="row-v">{{detail.burnMinutes}} 分钟</text></view>
-        </block>
-        <block wx:else>
-          <view class="row"><text class="row-l">状态</text><text class="row-v">{{detail.statusText}}</text></view>
-          <view class="row"><text class="row-l">防风</text><text class="row-v">{{detail.windImmune ? '可' : '否'}}</text></view>
-        </block>
-        <view class="row"><text class="row-l">票价</text><text class="row-v">{{detail.ticketCost === 0 ? '免费' : detail.ticketCost + ' 烟票'}}</text></view>
-      </view>
-
-      <!-- 操作按钮：集合/事件/data-id/disabled/文案与旧版逐字一致 -->
-      <view class="sheet-btns">
-        <block wx:if="{{detail.kind === 'cig'}}">
-          <button size="mini" class="btn-primary act" bindtap="pickCig" data-id="{{detail.id}}" disabled="{{!detail.selectable}}">
-            {{detail.selected ? '使用中' : detail.selectable ? '选它' : '去搞票'}}
-          </button>
-        </block>
-        <block wx:else>
-          <button wx:if="{{detail.owned && detail.kind === 'disposable' && detail.dead}}" size="mini" class="btn-primary act" bindtap="newDisposable" data-id="{{detail.id}}">再拿一个</button>
-          <button wx:if="{{detail.owned && detail.kind === 'kerosene'}}" size="mini" class="btn-primary act" bindtap="refuel" data-id="{{detail.id}}">加油</button>
-          <button size="mini" class="btn-primary act" bindtap="pickLighter" data-id="{{detail.id}}" disabled="{{!detail.selectable}}">
-            {{detail.actionText}}
-          </button>
-        </block>
-      </view>
-    </view>
-  </view>
+  <info-sheet show="{{infoOpen && focus}}" eyebrow="OBJECT NOTES" title="{{focus.name}}" copy="{{focus.blurb}}" rows="{{infoRows}}" close-label="收起资料" bind:close="closeInfo"/>
 </view>

@@ -1,27 +1,58 @@
 <view class="stage">
-  <canvas type="webgl" id="gl" class="gl"
-    bindtouchstart="onTouchStart" bindtouchmove="onTouchMove"
-    bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
+  <canvas type="webgl" id="gl" class="gl" bindtouchstart="onTouchStart" bindtouchmove="onTouchMove" bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
+  <view class="vignette"></view><view class="film-grain"></view>
 
-  <view class="vignette"></view>
-
-  <view class="action-bar">
-    <view class="act-btn" bindtouchstart="onBtnHoldStart" bindtouchend="onBtnHoldEnd" bindtouchcancel="onBtnHoldEnd">深吸一口</view>
-    <view class="act-btn" bindtap="onBtnFlick">弹灰</view>
-    <view class="act-btn" bindtap="onBtnSmokeRing">吐烟圈</view>
-    <view class="act-btn" bindtap="onBtnStub">掐灭</view>
+  <view class="ritual-top" style="top: {{statusBarH + 8}}px">
+    <view class="exit" catchtap="requestExit">×</view>
+    <view class="ritual-title">
+      <view class="scene">深夜车内 · {{metaText}}</view>
+      <view class="phase serif">{{phaseLabel}}</view>
+    </view>
+    <view class="top-spacer"></view>
   </view>
 
-  <view class="hud-top">
-    <view class="brand serif">借个火 · 深夜车内</view>
-    <view class="phase serif">{{phaseLabel}}</view>
-    <view class="scene-copy">{{metaText}}</view>
+  <view wx:if="{{showHotspot}}" class="hotspot phase-{{phase}}" style="left: {{hotspotX - hotspotSize / 2}}px; top: {{hotspotY - hotspotSize / 2}}px; width: {{hotspotSize}}px; height: {{hotspotSize}}px">
+    <view class="hotspot-pulse"></view><view class="hotspot-core"></view>
   </view>
 
-  <view class="status" wx:if="{{smoking}}">
-    <view class="bar"><view class="bar-fill" style="width:{{burnPct}}%"></view></view>
-    <view class="status-row">
-      <text>燃烧 {{burnPct}}%</text><text>第 {{puffs}} 口</text><text>烟灰 {{ashPct}}%</text>
+  <view wx:if="{{smoking}}" class="smoke-status">
+    <view class="status-row"><text>{{puffs}} 口</text><text>烟灰 {{ashPct}}%</text><text>燃烧 {{burnPct}}%</text></view>
+    <view class="burn-track"><view class="burn-fill" style="width: {{burnPct}}%"></view></view>
+  </view>
+
+  <view wx:if="{{!summary}}" class="guide-wrap {{guideOpen ? 'open' : 'closed'}}">
+    <view class="guide v2-veil">
+      <view class="guide-head" bindtap="toggleGuide">
+        <view><view class="guide-eyebrow">{{guideEyebrow}}</view><view class="guide-copy">{{hint}}</view></view>
+        <view class="guide-chevron">{{guideOpen ? '⌄' : '⌃'}}</view>
+      </view>
+      <view wx:if="{{guideOpen}}" class="guide-actions">
+        <button class="fallback-main" bindtouchstart="onFallbackStart" bindtouchend="onFallbackEnd" bindtouchcancel="onFallbackEnd" bindtap="onFallbackTap">{{primaryLabel}}</button>
+        <view wx:if="{{phase === 'SMOKE'}}" class="more-toggle" bindtap="toggleMore">{{moreOpen ? '收起动作' : '更多动作'}}</view>
+        <view wx:if="{{phase === 'SMOKE' && moreOpen}}" class="more-actions">
+          <view class="more-action" bindtap="fallbackFlick">弹灰</view><view class="more-action" bindtap="fallbackRing">吐烟圈</view><view class="more-action" bindtap="fallbackStub">掐灭</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{summary}}" class="summary-mask">
+    <view class="summary v2-veil">
+      <view class="summary-ember"></view>
+      <view class="summary-eyebrow">THE LIGHT IS OUT</view>
+      <view class="summary-title serif">今晚，熄灯</view>
+      <view class="summary-copy">{{summary.endedEarly ? '提前结束，也是一种克制。' : '这一根已经留进烟灰缸。'}}</view>
+      <view class="summary-stats"><view><text>{{summary.puffs}}</text><text>口</text></view><view><text>{{summary.duration}}</text><text>停留</text></view><view><text>{{summary.burnPct}}%</text><text>燃烧</text></view></view>
+      <button class="v2-action" bindtap="returnHome">回到今晚</button>
+    </view>
+  </view>
+
+  <view wx:if="{{exitConfirm}}" class="confirm-mask">
+    <view class="confirm v2-veil">
+      <view class="confirm-title serif">现在熄灭？</view>
+      <view class="confirm-copy">这根烟已经点燃。离开前会替你掐灭，并把它留进烟灰缸。</view>
+      <button class="v2-action" bindtap="confirmExit">掐灭并离开</button>
+      <view class="confirm-cancel" bindtap="cancelExit">继续这一口</view>
     </view>
   </view>
 </view>

@@ -1,0 +1,4 @@
+<view class="empty-state">
+  <view class="empty-title serif">{{title}}</view>
+  <view class="empty-copy">{{copy}}</view>
+</view>

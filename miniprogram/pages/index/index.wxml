@@ -1,70 +1,50 @@
-<view class="page">
-  <age-gate show="{{!ageConfirmed}}" bind:confirmed="onAgeConfirmed"/>
-  <view class="safe-top" style="height: {{statusBarH + 10}}px"></view>
+<block wx:if="{{!accessReady}}"><view class="access-pending"></view></block>
+<view wx:elif="{{!ageConfirmed}}" class="age-shell"><age-gate id="age-gate" show="{{true}}" bind:confirmed="onAgeConfirmed"/></view>
 
-  <view class="head">
-    <view class="title serif">借个火</view>
-    <view class="subtitle">{{openingCopy}}</view>
+<block wx:else><view class="night-page">
+  <view class="ambient ambient-a"></view>
+  <view class="ambient ambient-b"></view>
+  <view class="grain"></view>
+  <view class="safe-top" style="height: {{statusBarH + 8}}px"></view>
+  <view class="topbar">
+    <view>
+      <view class="kicker">ONE LIGHT · ONE NIGHT</view>
+      <view class="brand serif">借个火</view>
+    </view>
+    <view class="sound" bindtap="toggleSound" aria-label="切换音效">{{soundOn ? '声 · 开' : '声 · 关'}}</view>
   </view>
 
-  <view class="quota card">
-    <view class="q-col"><view class="q-num">{{quotaLeft}}</view><view class="q-lab">今日配额</view></view>
-    <view class="q-div"></view>
-    <view class="q-col"><view class="q-num">{{tickets}}</view><view class="q-lab">烟票</view></view>
-    <view class="q-div"></view>
-    <view class="q-col"><view class="q-num">{{streak}}</view><view class="q-lab">连忍天数</view></view>
+  <view class="metrics">
+    <view><text class="metric-value">{{quotaLeft}}</text><text class="metric-label">今晚</text></view>
+    <view class="metric-line"></view>
+    <view><text class="metric-value">{{tickets}}</text><text class="metric-label">烟票</text></view>
+    <view class="metric-line"></view>
+    <view><text class="metric-value">{{streak}}</text><text class="metric-label">连忍</text></view>
   </view>
 
-  <view class="hero card">
-    <view class="hero-tag">今晚的这根 · {{activeCigName}}</view>
-    <view class="stage">
-      <view class="stage-slot">
-        <view class="stage-fig {{pack3d ? 'fig-pack3d' : 'fig-pack'}}">
-          <view class="fig-shadow"></view>
-          <canvas wx:if="{{pack3d}}" type="webgl" id="packgl" class="pack-gl"></canvas>
-          <block wx:else>
-            <view class="art-pack art-pack-{{activeCigId}} pack-hero">
-              <view class="art-name">{{activeCigName}}</view>
-            </view>
-            <view class="art-cig cig-hero" style="--flt: {{filterColor}}">
-              <view class="art-cig-filter"></view>
-              <view class="art-cig-band"></view>
-              <view class="art-cig-paper"></view>
-            </view>
-          </block>
-        </view>
-        <view class="slot-cap"><text>烟盒 · 烟支</text><text class="slot-swap gold" bindtap="goLocker">换 ›</text></view>
-      </view>
+  <view class="desk" bindtouchstart="onDeskTouchStart" bindtouchmove="onDeskTouchMove" bindtouchend="onDeskTouchEnd" bindtouchcancel="onDeskTouchEnd">
+    <view class="window-glow"></view>
+    <view class="table-edge"></view>
+    <view class="object pack-object tone-{{activeCigId}}" style="transform: translate3d({{deskShiftX}}px, {{deskShiftY}}px, 0) rotate(-4deg)" data-tab="cig" catchtap="goLocker">
+      <view class="object-halo"></view>
+      <object-poster class="object-poster-fill" kind="pack" src="/assets/ui/pack-open.png" object-id="{{activeCigId}}" name="{{activeCigName}}" caption="{{cigRarityLabel}} · {{cigStockText}}"/>
+      <view class="object-label"><text>烟盒</text><text>{{activeCigName}}</text></view>
+    </view>
+    <view class="loose-cig" style="transform: translate3d({{cigShiftX}}px, {{cigShiftY}}px, 0) rotate(72deg)">
+      <view class="cig-filter" style="background: {{filterColor}}"></view><view class="cig-band"></view><view class="cig-paper"></view>
+    </view>
+    <view class="object lighter-object" style="transform: translate3d({{lighterShiftX}}px, {{lighterShiftY}}px, 0) rotate(3deg)" data-tab="ltr" catchtap="goLocker">
+      <view class="object-halo"></view>
+      <object-poster class="object-poster-fill" kind="lighter" src="{{lighterPoster}}" object-id="{{activeLighterId}}" scale="{{lighterPosterScale}}" show-mark="{{false}}"/>
+      <view class="object-label right"><text>取火</text><text>{{activeLighterName}}</text></view>
     </view>
   </view>
 
-  <view class="fire-card card">
-    <view class="fire-stage">
-      <view class="fig-shadow"></view>
-      <view class="art-ltr art-ltr-{{activeLighterId}} fire-ltr">
-        <view class="art-ltr-name">{{activeLighterName}}</view>
-      </view>
-    </view>
-    <view class="fire-div"></view>
-    <view class="fire-info">
-      <view class="fire-label">取火</view>
-      <view class="fire-name serif">{{activeLighterName}}</view>
-      <view class="fire-swap" bindtap="goLocker">换一只 ›</view>
-    </view>
+  <view class="night-copy">
+    <view class="copy-rule"></view>
+    <view class="copy-main">{{modeCopy}}</view>
+    <view class="copy-sub">{{openingCopy}}</view>
   </view>
-
-  <button class="btn-primary main-btn" bindtap="startRitual" disabled="{{!canStart}}">
-    <view class="btn-inner">
-      <view class="btn-line btn-line-l"></view>
-      <text class="btn-text">{{canStart ? '点上这一根' : dayUsed ? '今天的额度用完了' : '这支烟抽完了，去仓库'}}</text>
-      <view class="btn-line btn-line-r"></view>
-    </view>
-  </button>
-
-  <view class="links">
-    <text bindtap="goAshtray">◦ 烟灰缸（{{buttCount}}）</text>
-    <text bindtap="toggleSound">◦ {{soundOn ? '音效开' : '音效关'}}</text>
-  </view>
-
-  <view class="health-warn">吸烟有害健康 · 本产品为虚拟演绎 · 18+</view>
-</view>
+  <bottom-dock id="home-dock" primary-label="{{primaryLabel}}" bind:left="openCollection" bind:primary="handlePrimary" bind:right="goAshtray"/>
+  <view class="health-warn">吸烟有害健康 · 虚拟演绎 · 18+</view>
+</view></block>

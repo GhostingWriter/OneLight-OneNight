@@ -10,8 +10,13 @@ import copyProperties from './copyProperties';
 import { $DOMParser as DOMParser } from './DOMParser';
 import { $TextDecoder as TextDecoder } from './TextDecoder';
 
-function OffscreenCanvas() {
-  return wx.createOffscreenCanvas();
+function OffscreenCanvas(width, height) {
+  // three r133 probes `new OffscreenCanvas(1, 1).getContext('2d')` while
+  // creating its texture manager.  Omitting the options makes WeChat create a
+  // WebGL offscreen canvas, which logs "Invalid context type [2d]" even though
+  // three catches the failed probe.  This platform constructor is only exposed
+  // to three's 2D texture-resize path, so create the canvas with that intent.
+  return wx.createOffscreenCanvas({ type: '2d', width: width || 1, height: height || 1 });
 }
 
 export class WechatPlatform {

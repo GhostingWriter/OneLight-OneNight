@@ -1,0 +1,10 @@
+:host { display: block; flex: none; }
+.chrome { position: relative; z-index: 12; box-sizing: border-box; }
+.chrome-row { height: 96rpx; display: flex; align-items: center; padding: 0 28rpx; }
+.back { width: 88rpx; height: 88rpx; display: flex; align-items: center; justify-content: center; color: var(--text-1); font-size: 58rpx; }
+.back:active { opacity: .58; }
+.back.ghost { opacity: 0; }
+.identity { flex: 1; min-width: 0; text-align: center; }
+.eyebrow { color: var(--text-3); font-size: 18rpx; letter-spacing: 5rpx; }
+.title { margin-top: 3rpx; color: var(--text-1); font-size: 30rpx; letter-spacing: 8rpx; }
+.capsule-space { width: 148rpx; }

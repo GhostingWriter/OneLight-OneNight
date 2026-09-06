@@ -131,7 +131,56 @@ export function makeCharTexture(): THREE.Texture {
   g.addColorStop(0.4, '#3A1A0C');
   g.addColorStop(1, '#1F0D08');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  // 固定分布的焦斑与纵向裂线，避免燃烧带仍像一圈光滑塑料。
+  let seed = 173;
+  const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  ctx.globalAlpha = .48;
+  for (let i = 0; i < 34; i++) {
+    const x = rand() * 64, y = 8 + rand() * 48, r = .6 + rand() * 2.2;
+    ctx.fillStyle = rand() > .28 ? '#080403' : '#9A3010';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = .58;
+  ctx.strokeStyle = '#050201'; ctx.lineWidth = .7;
+  for (let i = 0; i < 8; i++) {
+    let x = rand() * 64, y = rand() * 18;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 0; j < 4; j++) { x += (rand() - .5) * 8; y += 7 + rand() * 5; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
   return new THREE.CanvasTexture(c as any);
+}
+
+// 红热炭芯：暗红基底上散布橙黄高温斑和黑色裂隙。纹理固定生成，避免每次进入页面随机换脸。
+export function makeEmberTexture(): THREE.Texture {
+  const c = wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 } as any);
+  const ctx = c.getContext('2d');
+  const base = ctx.createLinearGradient(0, 128, 0, 0);
+  base.addColorStop(0, '#210705');
+  base.addColorStop(.48, '#7A1709');
+  base.addColorStop(1, '#2A0805');
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 128, 128);
+  let seed = 911;
+  const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let i = 0; i < 58; i++) {
+    const x = rand() * 128, y = 12 + rand() * 102, r = 1 + rand() * 4.8;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.3);
+    glow.addColorStop(0, rand() > .68 ? 'rgba(255,244,174,.98)' : 'rgba(255,132,24,.92)');
+    glow.addColorStop(.42, 'rgba(238,55,8,.7)');
+    glow.addColorStop(1, 'rgba(110,12,4,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * 2.3, 0, 6.283); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(8,2,1,.88)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 11; i++) {
+    let x = rand() * 128, y = rand() * 24;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 0; j < 5; j++) { x += (rand() - .5) * 14; y += 12 + rand() * 9; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c as any);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.2, 1);
+  return tex;
 }
 
 // 光滑灰帽贴图（用户定调去锯齿去断口）：浅灰平滑渐变（顶略深）+ 底缘火光暖渗，顶缘平直

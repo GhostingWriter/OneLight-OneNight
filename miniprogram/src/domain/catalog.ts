@@ -1,4 +1,4 @@
-// 虚构品牌目录（P0 全量 3 烟 2 打火机）。命名与真实烟草品牌无关。
+// 虚构品牌目录。命名与真实烟草品牌无关；模型 ID 与 glb/ 源文件一一对应。
 import { CigSpec, LighterSpec } from './types';
 
 export const CIGARETTES: CigSpec[] = [
@@ -24,9 +24,24 @@ export const CIGARETTES: CigSpec[] = [
 
 export const LIGHTERS: LighterSpec[] = [
   {
-    id: 'bluebox', name: '蓝盒一次性', kind: 'disposable', ticketCost: 0,
-    maxStrikes: 80, windImmune: false,
-    blurb: '便利店 2 元档，蓝火。搓轮三次能着一次就算它努力了。',
+    id: 'lighter1', name: '星盘黑金', kind: 'kerosene', ticketCost: 0,
+    maxStrikes: 0, windImmune: true,
+    blurb: '黑金机身嵌着旧星盘，长柄一抬，火从夜色里醒来。',
+  },
+  {
+    id: 'lighter2', name: '银鳞', kind: 'kerosene', ticketCost: 3,
+    maxStrikes: 0, windImmune: true,
+    blurb: '银白方身覆着细密纹理，光线掠过时像一层安静的鳞。',
+  },
+  {
+    id: 'lighter3', name: '黑曜守夜', kind: 'kerosene', ticketCost: 5,
+    maxStrikes: 0, windImmune: true,
+    blurb: '纯黑外壳压住所有反光，只留下轮火和一声清脆开合。',
+  },
+  {
+    id: 'lighter4', name: '铜芯旧火', kind: 'kerosene', ticketCost: 6,
+    maxStrikes: 0, windImmune: true,
+    blurb: '老式铜壳、滚花火筒，像从工具箱底翻出的可靠旧物。',
   },
   {
     id: 'brass', name: '黄铜信使', kind: 'kerosene', ticketCost: 7,

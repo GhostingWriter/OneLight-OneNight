@@ -1,1 +1,9 @@
-{"usingComponents":{}}
+{
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "usingComponents": {
+    "app-chrome": "/components/app-chrome/app-chrome",
+    "info-sheet": "/components/info-sheet/info-sheet",
+    "state-empty": "/components/state-empty/state-empty"
+  }
+}

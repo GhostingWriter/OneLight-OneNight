@@ -1,0 +1,4 @@
+:host { display: block; }
+.empty-state { text-align: center; padding-top: 28rpx; }
+.empty-title { color: var(--text-1); font-size: 34rpx; letter-spacing: 6rpx; }
+.empty-copy { margin-top: 14rpx; color: var(--text-3); font-size: 22rpx; letter-spacing: 2rpx; }

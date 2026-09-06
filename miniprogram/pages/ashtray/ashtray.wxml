@@ -1,18 +1,34 @@
-<view class="page">
-  <view class="head">烟灰缸</view>
-  <view class="sub">{{entries.length || 0}} 个烟蒂</view>
+<view class="ash-page">
+  <view class="ambient"></view>
+  <app-chrome title="余 烬" eyebrow="AFTER THE LIGHT" status-bar-h="{{statusBarH}}"/>
 
-  <view class="timeline" wx:if="{{entries.length}}">
-    <view wx:for="{{entries}}" wx:key="ts" class="t-item">
-      <view class="t-node"></view>
-      <view class="t-card card">
-        <view class="t-title serif">{{item.cigName}} · {{item.sceneName}}</view>
-        <view class="t-meta">第 {{item.day + 1}} 天 · {{item.puffs}} 口 · {{item.duration}}</view>
+  <view class="tray-stage">
+    <view class="tray-shadow"></view>
+    <view class="tray">
+      <view class="tray-rim"></view>
+      <view class="tray-bowl"></view>
+      <view class="tray-glint"></view>
+      <view wx:for="{{recent}}" wx:key="ts" class="butt butt-{{index}}" data-ts="{{item.ts}}" bindtap="openEntry">
+        <view class="butt-paper"></view><view class="butt-filter" style="background: {{item.filterColor}}"></view><view class="butt-ember"></view>
       </view>
     </view>
+    <view class="tray-count"><text class="serif">{{entries.length}}</text><text>根烟蒂留在这里</text></view>
   </view>
 
-  <view class="empty" wx:else>还没有人掐灭过烟蒂。今晚的这根，抽完会留在这里。</view>
+  <scroll-view wx:if="{{groups.length}}" class="journal" scroll-y enhanced show-scrollbar="{{false}}">
+    <view wx:for="{{groups}}" wx:key="day" class="day-group">
+      <view class="day-label">{{item.day}}</view>
+      <view wx:for="{{item.items}}" wx:for-item="entry" wx:key="ts" class="record" data-ts="{{entry.ts}}" bindtap="openEntry">
+        <view class="record-time">{{entry.time}}</view>
+        <view class="record-main"><view class="record-title serif">{{entry.cigName}}</view><view class="record-meta">{{entry.sceneName}} · {{entry.puffs}} 口 · {{entry.duration}}</view></view>
+        <view class="record-state {{entry.endedEarly ? 'early' : ''}}">{{entry.endedEarly ? '早熄' : '熄灯'}}</view>
+      </view>
+    </view>
+  </scroll-view>
+  <view wx:else class="empty-wrap"><state-empty title="烟灰缸还是空的" copy="今晚的这一根，抽完会留在这里。"/></view>
 
+  <view class="ash-action"><button class="v2-action" bindtap="startOrHome">{{actionLabel}}</button></view>
   <view class="health-warn">吸烟有害健康</view>
+
+  <info-sheet show="{{!!detail}}" eyebrow="{{detail.when}}" title="{{detail.cigName}}" copy="{{detail.endedEarly ? '火提前熄了，也算一个句号。' : '这一根已经安静地熄灭。'}}" rows="{{detailRows}}" close-label="放回烟灰缸" bind:close="closeDetail"/>
 </view>

@@ -1,6 +1,22 @@
-.mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 99; display: flex; align-items: center; justify-content: center; }
-.dialog { width: 80%; background: #15151a; border: 1rpx solid #2a2a30; border-radius: 24rpx; padding: 48rpx 40rpx; }
-.t { font-size: 38rpx; font-weight: 700; color: #f0e6d2; margin-bottom: 24rpx; }
-.b { color: #a09a8d; font-size: 26rpx; line-height: 1.7; margin-bottom: 16rpx; }
-.warn { color: #b03a2e; }
-.refuse { text-align: center; color: #8a857a; font-size: 24rpx; margin-top: 24rpx; padding: 16rpx; }
+.gate { position: fixed; inset: 0; z-index: 99; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 112rpx) 56rpx calc(env(safe-area-inset-bottom) + 54rpx); background: radial-gradient(circle at 68% 28%, #2a190f 0, #0b0806 44%, #040302 80%); }
+.gate-glow { position: absolute; width: 320rpx; height: 560rpx; right: -80rpx; top: 80rpx; transform: rotate(18deg); background: linear-gradient(90deg, transparent, rgba(231,165,88,.13), transparent); filter: blur(30rpx); }
+.gate-number { position: absolute; right: -18rpx; top: 14%; color: transparent; font-family: var(--serif); font-size: 430rpx; line-height: 1; -webkit-text-stroke: 1rpx rgba(234,210,169,.08); }
+.gate-content { position: relative; z-index: 2; margin-top: 20%; }
+.eyebrow { color: var(--brass); font-size: 18rpx; letter-spacing: 8rpx; }
+.title { margin-top: 20rpx; color: var(--text-1); font-size: 66rpx; letter-spacing: 10rpx; }
+.rule { width: 58rpx; height: 1rpx; margin: 34rpx 0; background: var(--brass); }
+.body { max-width: 570rpx; margin-bottom: 18rpx; color: var(--text-2); font-size: 26rpx; line-height: 1.85; letter-spacing: 1rpx; }
+.warning { margin-top: 38rpx; color: var(--danger); font-size: 22rpx; letter-spacing: 6rpx; }
+.gate-actions { position: relative; z-index: 2; }
+.enter { width: 100%; }
+.leave { min-height: 88rpx; display: flex; align-items: center; justify-content: center; color: var(--text-3); font-size: 22rpx; letter-spacing: 3rpx; }
+@media (max-height: 650px) {
+  .gate { padding-top: calc(env(safe-area-inset-top) + 44rpx); padding-bottom: calc(env(safe-area-inset-bottom) + 18rpx); }
+  .gate-number { top: 9%; font-size: 320rpx; }
+  .gate-content { margin-top: 0; }
+  .title { margin-top: 10rpx; font-size: 54rpx; }
+  .rule { margin: 18rpx 0; }
+  .body { margin-bottom: 10rpx; font-size: 23rpx; line-height: 1.62; }
+  .warning { margin-top: 14rpx; }
+  .leave { min-height: 70rpx; }
+}

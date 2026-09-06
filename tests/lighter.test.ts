@@ -2,7 +2,7 @@ import { newLighter, strike, refuel, replaceFlint, LighterState } from '../minip
 import { LighterSpec } from '../miniprogram/src/domain/types';
 
 const disposable: LighterSpec = {
-  id: 'bluebox', name: '蓝盒一次性', kind: 'disposable', ticketCost: 0,
+  id: 'test-disposable', name: '测试一次性', kind: 'disposable', ticketCost: 0,
   maxStrikes: 80, windImmune: false, blurb: '便利店 2 元档，蓝火，风一吹就怂。',
 };
 const kerosene: LighterSpec = {

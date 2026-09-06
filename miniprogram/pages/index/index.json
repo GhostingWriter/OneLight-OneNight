@@ -1,4 +1,9 @@
 {
   "navigationStyle": "custom",
-  "usingComponents": { "age-gate": "/components/age-gate/age-gate" }
+  "disableScroll": true,
+  "usingComponents": {
+    "age-gate": "/components/age-gate/age-gate",
+    "bottom-dock": "/components/bottom-dock/bottom-dock",
+    "object-poster": "/components/object-poster/object-poster"
+  }
 }

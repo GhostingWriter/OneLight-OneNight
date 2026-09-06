@@ -1,0 +1,11 @@
+:host { display: block; }
+.sheet-mask { position: fixed; z-index: 40; inset: 0; background: rgba(0,0,0,.68); display: flex; align-items: flex-end; }
+.sheet { width: 100%; box-sizing: border-box; padding: 18rpx 44rpx calc(env(safe-area-inset-bottom) + 38rpx); border-radius: 40rpx 40rpx 0 0; }
+.sheet-grip { width: 76rpx; height: 6rpx; margin: 0 auto 30rpx; border-radius: 3rpx; background: rgba(255,255,255,.18); }
+.sheet-eyebrow { color: var(--brass); font-size: 17rpx; letter-spacing: 6rpx; }
+.sheet-title { margin-top: 12rpx; color: var(--text-1); font-size: 46rpx; letter-spacing: 7rpx; }
+.sheet-copy { margin-top: 14rpx; color: var(--text-3); font-size: 23rpx; line-height: 1.7; }
+.sheet-rows { margin-top: 28rpx; border-top: 1rpx solid var(--hairline); }
+.sheet-rows>view { min-height: 72rpx; display: flex; justify-content: space-between; align-items: center; border-bottom: 1rpx solid var(--hairline); color: var(--text-3); font-size: 22rpx; }
+.sheet-rows text+text { color: var(--text-1); }
+.sheet-close { width: 100%; min-height: 88rpx; margin-top: 20rpx; border: 0; background: transparent; color: var(--text-3); font-size: 22rpx; letter-spacing: 4rpx; }

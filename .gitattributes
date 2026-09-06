@@ -1,0 +1,2 @@
+# 高精度源模型保留在仓库中，但通过 Git LFS 存储，避免普通 Git 历史膨胀。
+glb/*.glb filter=lfs diff=lfs merge=lfs -text

@@ -13,9 +13,9 @@ export interface Inventory {
 export function initialInventory(): Inventory {
   return {
     cigCounts: {},
-    lighters: [newLighter(lighterById('bluebox'))],
+    lighters: [newLighter(lighterById('lighter1'))],
     activeCigId: 'baiqiao',
-    activeLighterId: 'bluebox',
+    activeLighterId: 'lighter1',
   };
 }
 

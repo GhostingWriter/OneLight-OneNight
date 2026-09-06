@@ -4,14 +4,33 @@
     {
       "root": "pkg-ritual",
       "pages": ["ritual/ritual"]
+    },
+    {
+      "name": "modelBrass",
+      "root": "pkg-model-brass",
+      "pages": ["asset/asset"]
+    },
+    {
+      "name": "modelLighter1",
+      "root": "pkg-model-lighter1",
+      "pages": ["asset/asset"]
+    },
+    {
+      "name": "modelLighter2",
+      "root": "pkg-model-lighter2",
+      "pages": ["asset/asset"]
+    },
+    {
+      "name": "modelLighter3",
+      "root": "pkg-model-lighter3",
+      "pages": ["asset/asset"]
+    },
+    {
+      "name": "modelLighter4",
+      "root": "pkg-model-lighter4",
+      "pages": ["asset/asset"]
     }
   ],
-  "preloadRule": {
-    "pages/index/index": {
-      "network": "all",
-      "packages": ["pkg-ritual"]
-    }
-  },
   "window": {
     "navigationBarBackgroundColor": "#0b0b0d",
     "navigationBarTextStyle": "white",

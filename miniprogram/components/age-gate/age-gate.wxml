@@ -1,9 +1,16 @@
-<view wx:if="{{show}}" class="mask">
-  <view class="dialog">
-    <view class="t">开始之前</view>
-    <view class="b">「借个火」是一个解压与控烟主题的虚拟演绎工具，不含有任何真实烟草产品，也不鼓励吸烟。请确认你已年满 18 周岁。</view>
-    <view class="b warn">吸烟有害健康。</view>
-    <button class="btn-primary" bindtap="confirm">我已满 18 岁，继续</button>
-    <view class="refuse" bindtap="refuse">未满 18 岁，退出</view>
+<view wx:if="{{show}}" class="gate">
+  <view class="gate-glow"></view>
+  <view class="gate-number">18</view>
+  <view class="gate-content">
+    <view class="eyebrow">BEFORE THE LIGHT</view>
+    <view class="title serif">开始之前</view>
+    <view class="rule"></view>
+    <view class="body">「借个火」是一场关于克制与停顿的虚拟演绎，不含任何真实烟草产品，也不鼓励吸烟。</view>
+    <view class="body">请确认你已年满 18 周岁。</view>
+    <view class="warning">吸烟有害健康</view>
+  </view>
+  <view class="gate-actions">
+    <button class="v2-action enter" bindtap="confirm">我已满 18 岁 · 进入今晚</button>
+    <view class="leave" bindtap="refuse">未满 18 岁，退出</view>
   </view>
 </view>

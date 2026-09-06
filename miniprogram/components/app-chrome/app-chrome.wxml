@@ -1,0 +1,11 @@
+<view class="chrome" style="padding-top: {{statusBarH}}px">
+  <view class="chrome-row">
+    <view wx:if="{{back}}" class="back" bindtap="goBack" aria-label="返回"><text>‹</text></view>
+    <view wx:else class="back ghost"></view>
+    <view class="identity">
+      <view wx:if="{{eyebrow}}" class="eyebrow">{{eyebrow}}</view>
+      <view class="title serif">{{title}}</view>
+    </view>
+    <view class="capsule-space"></view>
+  </view>
+</view>
