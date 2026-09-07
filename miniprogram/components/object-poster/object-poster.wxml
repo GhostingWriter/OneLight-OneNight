@@ -1,19 +1,30 @@
 <view class="poster poster-{{kind}} tone-{{objectId}} {{compact ? 'compact' : ''}}">
-  <image wx:if="{{!imageFailed}}" class="poster-image kind-{{objectId}}" style="transform: scale({{scale}})" mode="aspectFit" src="{{src}}" binderror="onImageError"></image>
-  <view wx:else class="poster-fallback fallback-{{kind}}" style="transform: scale({{scale}})">
-    <block wx:if="{{kind === 'pack'}}">
-      <view class="fallback-pack-lid"></view>
-      <view class="fallback-pack-cigs"><view></view><view></view><view></view></view>
-      <view class="fallback-pack-body"></view>
-    </block>
-    <block wx:else>
+  <!-- V3 cigarette case is rendered as a deterministic object rather than an old photographed pack.
+       The same geometry language therefore survives home/locker/device scaling without binary-poster drift. -->
+  <view wx:if="{{kind === 'pack'}}" class="v3-pack" style="transform: scale({{scale}})">
+    <view class="v3-pack-shadow"></view>
+    <view class="v3-lid"><view class="v3-lid-inner"></view></view>
+    <view class="v3-tray">
+      <view class="v3-slot slot-a"></view><view class="v3-slot slot-b"></view><view class="v3-slot slot-c"></view>
+    </view>
+    <view class="v3-cigs">
+      <view class="v3-cig cig-a"><view class="v3-filter"></view><view class="v3-band"></view><view class="v3-paper"></view></view>
+      <view class="v3-cig cig-b"><view class="v3-filter"></view><view class="v3-band"></view><view class="v3-paper"></view></view>
+      <view class="v3-cig cig-c"><view class="v3-filter"></view><view class="v3-band"></view><view class="v3-paper"></view></view>
+    </view>
+    <view class="v3-pack-body"><view class="v3-body-side"></view><view class="v3-body-glint"></view></view>
+    <view wx:if="{{showMark}}" class="poster-mark v3-mark">
+      <view class="poster-sigil"></view>
+      <view class="poster-name serif">{{name}}</view>
+      <view wx:if="{{caption}}" class="poster-caption">{{caption}}</view>
+    </view>
+  </view>
+
+  <block wx:else>
+    <image wx:if="{{!imageFailed}}" class="poster-image kind-{{objectId}}" style="transform: scale({{scale}})" mode="aspectFit" src="{{src}}" binderror="onImageError"></image>
+    <view wx:else class="poster-fallback fallback-{{kind}}" style="transform: scale({{scale}})">
       <view class="fallback-lighter-cap"></view>
       <view class="fallback-lighter-body"></view>
-    </block>
-  </view>
-  <view wx:if="{{kind === 'pack' && showMark}}" class="poster-mark">
-    <view class="poster-sigil"></view>
-    <view class="poster-name serif">{{name}}</view>
-    <view wx:if="{{caption}}" class="poster-caption">{{caption}}</view>
-  </view>
+    </view>
+  </block>
 </view>
