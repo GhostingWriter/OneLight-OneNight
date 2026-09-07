@@ -2,7 +2,8 @@
   "name": "jiegehuo",
   "private": true,
   "scripts": {
-    "test": "jest"
+    "test": "jest",
+    "test:ritual-v3": "node scripts/automator-ritual-v3.js"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
