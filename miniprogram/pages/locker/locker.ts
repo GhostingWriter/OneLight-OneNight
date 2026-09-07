@@ -3,16 +3,42 @@ import { DEV_UNLIMITED_SMOKING } from '../../src/game/ritualEconomy';
 import { CIGARETTES, LIGHTERS, cigById, lighterById } from '../../src/domain/catalog';
 import { buyCig, buyLighter, setActive, grantCig, grantLighter } from '../../src/domain/inventory';
 import { refuel, replaceFlint, newLighter } from '../../src/domain/lighter';
-import { posterForLighter, posterScaleForLighter } from '../../src/ui/lighterPresentation';
+import { posterForLighter } from '../../src/ui/lighterPresentation';
+import { posterForCigarette } from '../../src/ui/cigarettePresentation';
 
 const rarityLabel = (r: string) => r === 'epic' ? '史诗' : r === 'rare' ? '稀有' : '日常';
 
 Page({
   data: {
     statusBarH: 20, tickets: 0, cigs: [] as any[], lighters: [] as any[],
-    tab: 'cig' as 'cig' | 'ltr', focus: null as any, infoOpen: false, infoRows: [] as Array<{ label: string; value: string }>,
+    tab: 'cig' as 'cig' | 'ltr', focus: null as any, infoOpen: false,
+    infoTitle: '', infoCopy: '', infoRows: [] as Array<{ label: string; value: string }>,
+    tiltX: 0, tiltY: 0,
   },
   focusId: '',
+  stageOrigin: null as { x: number; y: number } | null,
+
+  /** Poster "把玩": drag tilts the cutout in perspective, release springs back.
+   * Real 3D rotation needs the GLB, which only its package page can read on
+   * real devices — the tilt keeps the cabinet interactive without that. */
+  onStageTouchStart(e: any) {
+    if (this.data.tab !== 'ltr') return;
+    const t = e.touches && e.touches[0];
+    if (t) this.stageOrigin = { x: t.clientX || t.x || 0, y: t.clientY || t.y || 0 };
+  },
+  onStageTouchMove(e: any) {
+    const origin = this.stageOrigin;
+    if (!origin) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    const dx = Math.max(-70, Math.min(70, (t.clientX || t.x || 0) - origin.x));
+    const dy = Math.max(-70, Math.min(70, (t.clientY || t.y || 0) - origin.y));
+    this.setData({ tiltY: Math.round(dx * 0.34), tiltX: Math.round(dy * -0.24) });
+  },
+  onStageTouchEnd() {
+    this.stageOrigin = null;
+    this.setData({ tiltX: 0, tiltY: 0 });
+  },
 
   onLoad(query: any) {
     const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
@@ -32,7 +58,7 @@ Page({
       let actionLabel = selected && owned ? '正在使用' : owned ? '选用这支' : '兑换 · ' + c.ticketCost + ' 烟票';
       if (!owned && shortfall > 0) actionLabel = '还差 ' + shortfall + ' 张烟票';
       return {
-        ...c, kind: 'cig', count: count, selected: selected, owned: owned,
+        ...c, kind: 'cig', poster: posterForCigarette(c.id), count: count, selected: selected, owned: owned,
         badge: rarityLabel(c.rarity), statusText: c.ticketCost === 0 ? '每日配额' : '库存 ' + count,
         actionLabel: actionLabel,
         actionDisabled: disabled,
@@ -50,7 +76,7 @@ Page({
       const shortfall = Math.max(0, l.ticketCost - d.quota.tickets);
       if (!owned && shortfall > 0) label = '还差 ' + shortfall + ' 张烟票';
       return {
-        ...l, kind: 'ltr', poster: posterForLighter(l.id), posterScale: posterScaleForLighter(l.id), owned: owned, selected: selected, exhausted: exhausted,
+        ...l, kind: 'ltr', poster: posterForLighter(l.id), owned: owned, selected: selected, exhausted: exhausted,
         state: state || null, badge: l.kind === 'kerosene' ? '煤油防风' : '一次性', statusText: status,
         actionLabel: label,
         actionDisabled: owned && selected && !exhausted ? true : (!owned && d.quota.tickets < l.ticketCost),
@@ -65,7 +91,13 @@ Page({
     const list = this.data.tab === 'cig' ? (cigs || this.data.cigs) : (lighters || this.data.lighters);
     const item = list.find((x: any) => x.id === id) || list[0] || null;
     this.focusId = item ? item.id : '';
-    this.setData({ focus: item, infoOpen: false, infoRows: [] });
+    this.setData({
+      focus: item,
+      infoOpen: false,
+      infoTitle: item ? String(item.name || '') : '',
+      infoCopy: item ? String(item.blurb || '') : '',
+      infoRows: [],
+    });
   },
   switchTab(e: any) {
     const tab = e.currentTarget.dataset.tab;
@@ -136,6 +168,14 @@ Page({
       await store.mutate((x) => ({ ...x, inventory: result.inventory, quota: { ...x.quota, tickets: result.tickets } }));
     }
     this.focusId = id;
+  },
+
+  /** Automation-only selector: exercise a model package without depending on ticket balance. */
+  async debugSelectLighter(id: string) {
+    if (!LIGHTERS.some((item) => item.id === id)) throw new Error('unknown lighter: ' + id);
+    await store.mutate((x) => ({ ...x, inventory: grantLighter(x.inventory, id) }));
+    this.focusId = id;
+    await this.refresh();
   },
 
   pickCig(e: any) { this.focusId = e.currentTarget.dataset.id; return this.chooseCig(this.focusId).then(() => this.refresh()); },

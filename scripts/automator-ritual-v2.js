@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const mode = process.argv[2] || 'gesture';
+const automationPort = process.env.WECHAT_AUTOMATION_PORT || '9420';
+const skipPreLight = process.env.RITUAL_SKIP_PRELIGHT === '1';
 if (!['gesture', 'fallback', 'early'].includes(mode)) throw new Error('mode must be gesture, fallback, or early');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const format = (value) => {
@@ -78,8 +80,12 @@ async function reachSmoke(page, gl, pathMode) {
     await stroke(gl, [{ x: lighter.x, y: lighter.y }, { x: lighter.x, y: lighter.y }]);
   }
   await waitFor(page, (data) => data.phase === 'STRIKE', 'STRIKE');
+  await sleep(520);
+  await capture('ritual-phase-strike.png');
   await strikeUntilLit(page, gl, pathMode);
   await waitFor(page, (data) => data.phase === 'LIGHT', 'LIGHT');
+  await sleep(620);
+  await capture('ritual-phase-light.png');
 
   if (pathMode === 'fallback') await tapFallback(page);
   else {
@@ -141,6 +147,7 @@ async function runGestureCompletion(page, gl) {
   await stroke(gl, [{ x: cigarette.x, y: cigarette.y }, { x: tray.x, y: tray.y }]);
   await waitFor(page, (data) => data.phase === 'STUB', 'STUB');
   await sleep(380);
+  await capture('ritual-phase-stub.png');
   const currentTray = await hotspot(page, 'ashtray');
   const radius = Math.min(50, currentTray.radius * .62);
   const points = [];
@@ -201,7 +208,7 @@ let mp;
 let snapshot;
 const logs = [];
 (async () => {
-  mp = await automator.connect({ wsEndpoint: 'ws://localhost:9420' });
+  mp = await automator.connect({ wsEndpoint: 'ws://localhost:' + automationPort });
   mp.on('console', (msg) => logs.push({ type: msg.type, text: (msg.args || []).map(format).join(' ') }));
   mp.on('exception', (error) => logs.push({ type: 'exception', text: format(error) }));
   snapshot = await mp.evaluate(() => wx.getStorageSync('jiegehuo_save') || null);
@@ -209,7 +216,7 @@ const logs = [];
   assert.equal(snapshot.quota.dayUsed, false, 'acceptance run requires tonight quota to be unused');
   await mp.reLaunch('/pages/index/index');
   await sleep(900);
-  const afterPre = await runPreLightExit(mp, mode === 'fallback' ? 'fallback' : 'gesture', snapshot);
+  const afterPre = skipPreLight ? snapshot : await runPreLightExit(mp, mode === 'fallback' ? 'fallback' : 'gesture', snapshot);
   const page = await mp.navigateTo('/pkg-ritual/ritual/ritual?cigId=baiqiao');
   await waitFor(page, (data) => data.phaseLabel === '备火', 'second ritual ready');
   const gl = await page.$('#gl');

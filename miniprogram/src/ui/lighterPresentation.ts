@@ -1,24 +1,22 @@
 const POSTERS: Record<string, string> = {
-  brass: '/assets/ui/lighter-brass.webp',
-  lighter1: '/assets/ui/lighter1.webp',
-  lighter2: '/assets/ui/lighter2.webp',
-  lighter3: '/assets/ui/lighter3.webp',
-  lighter4: '/assets/ui/lighter4.webp',
-};
-
-// UI poster framing is independent from the 3D ritual scale in render/stage.ts.
-export const LIGHTER_POSTER_SCALE_BY_ID: Record<string, number> = {
-  brass: 1,
-  lighter1: .96,
-  lighter2: .92,
-  lighter3: .92,
-  lighter4: .98,
+  brass: '/assets/ui/lighter-brass.png',
+  lighter1: '/assets/ui/lighter1.png',
+  lighter2: '/assets/ui/lighter2.png',
+  lighter3: '/assets/ui/lighter3.png',
+  lighter4: '/assets/ui/lighter4.png',
+  engraved: '/assets/ui/lighter-engraved.png',
 };
 
 export function posterForLighter(id: string): string {
   return POSTERS[id] || POSTERS.lighter1;
 }
 
-export function posterScaleForLighter(id: string): number {
-  return LIGHTER_POSTER_SCALE_BY_ID[id] || 1;
+/**
+ * A model package must be entered as a page before its GLB is readable on a
+ * physical device. DevTools exposes wx.loadSubpackage, but real clients do not
+ * reliably provide that non-public shortcut.
+ */
+export function modelBootstrapRoute(lighterId: string, cigId: string): string {
+  const id = POSTERS[lighterId] ? lighterId : 'lighter1';
+  return '/pkg-model-' + id + '/asset/asset?cigId=' + encodeURIComponent(cigId);
 }

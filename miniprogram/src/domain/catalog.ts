@@ -24,19 +24,19 @@ export const CIGARETTES: CigSpec[] = [
 
 export const LIGHTERS: LighterSpec[] = [
   {
-    id: 'lighter1', name: '星盘黑金', kind: 'kerosene', ticketCost: 0,
+    id: 'lighter1', name: '星盘合金', kind: 'kerosene', ticketCost: 0,
     maxStrikes: 0, windImmune: true,
-    blurb: '黑金机身嵌着旧星盘，长柄一抬，火从夜色里醒来。',
+    blurb: '深灰合金嵌着一枚金色星盘，长柄一抬，火从夜色里醒来。',
   },
   {
-    id: 'lighter2', name: '银鳞', kind: 'kerosene', ticketCost: 3,
+    id: 'lighter2', name: '银色经典', kind: 'kerosene', ticketCost: 3,
     maxStrikes: 0, windImmune: true,
-    blurb: '银白方身覆着细密纹理，光线掠过时像一层安静的鳞。',
+    blurb: '圆角银壳保留最熟悉的比例，拉丝表面把车窗微光收成一线。',
   },
   {
-    id: 'lighter3', name: '黑曜守夜', kind: 'kerosene', ticketCost: 5,
+    id: 'lighter3', name: '切面合金', kind: 'kerosene', ticketCost: 5,
     maxStrikes: 0, windImmune: true,
-    blurb: '纯黑外壳压住所有反光，只留下轮火和一声清脆开合。',
+    blurb: '深色机身削出利落切面，边线接住火光，正面仍旧克制。',
   },
   {
     id: 'lighter4', name: '铜芯旧火', kind: 'kerosene', ticketCost: 6,
@@ -47,6 +47,11 @@ export const LIGHTERS: LighterSpec[] = [
     id: 'brass', name: '黄铜信使', kind: 'kerosene', ticketCost: 7,
     maxStrikes: 0, windImmune: true,
     blurb: '铬钢竹刻壳，黄铜芯。翻盖一声叮，防风孔里那簇火不怕车窗漏风。',
+  },
+  {
+    id: 'engraved', name: '雕花款', kind: 'kerosene', ticketCost: 8,
+    maxStrikes: 0, windImmune: true,
+    blurb: '金色卷草沿四边起伏，中央留白等一行只属于你的刻字。',
   },
 ];
 

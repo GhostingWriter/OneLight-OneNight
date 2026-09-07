@@ -4,6 +4,11 @@ Usage:
   blender --factory-startup --background --python scripts/blender-render-model-preview.py -- \
     --input glb/lighter1.glb --output preview.png --kind lighter
 
+Canonical poster sources (docs/assets/model-posters, silver-classic pose —
+body leans toward screen left and into the scene, user-picked 2026-09-07):
+  lighter1: --upright-pca --yaw -12 --lean-x -6 --lean-y -18
+  lighter4: --upright-pca --yaw -60 --lean-x -6 --lean-y -18
+
 The source file is imported read-only.  Framing is derived from its world-space
 bounds, so the script also works after the runtime mesh has been simplified.
 """
@@ -27,6 +32,18 @@ def parse_args():
     parser.add_argument("--output", required=True)
     parser.add_argument("--kind", choices=("lighter", "ashtray"), default="lighter")
     parser.add_argument("--size", type=int, default=768)
+    # Some source scans lie on their side in raw GLTF space.  The runtime fixes
+    # them via LIGHTER_MODEL_CONFIGS z-turns; a gltf-space Z rotation equals a
+    # Blender-space Y rotation of the negated angle, so posters can stand the
+    # model up the same way before framing.
+    parser.add_argument("--pre-rot-x", type=float, default=0.0, help="degrees about Blender X, applied before framing")
+    parser.add_argument("--pre-rot-y", type=float, default=0.0, help="degrees about Blender Y, applied before framing")
+    parser.add_argument("--pre-rot-z", type=float, default=0.0, help="degrees about Blender Z, applied before framing")
+    parser.add_argument("--upright-pca", action="store_true", help="align the longest vertex principal axis to world Z (fixes scans whose long axis is tilted off the coordinate axis)")
+    parser.add_argument("--flip180", action="store_true", help="180-degree turn about the world X axis after standing (head down -> head up)")
+    parser.add_argument("--lean-x", type=float, default=0.0, help="degrees about world X applied after standing; negative tips the top away from the camera (inward)")
+    parser.add_argument("--lean-y", type=float, default=0.0, help="degrees about world Y applied after standing; negative tips the top toward screen left")
+    parser.add_argument("--yaw", type=float, default=0.0, help="degrees about the world-vertical Z axis, applied after the pre-rotation")
     return parser.parse_args(args_after_separator())
 
 
@@ -64,22 +81,51 @@ def main():
     bpy.ops.object.delete(use_global=False)
     bpy.ops.import_scene.gltf(filepath=source)
 
-    meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
-    if not meshes:
-        raise RuntimeError(f"No renderable mesh in {source}")
-
-    low, high = world_bounds(meshes)
-    center = (low + high) * 0.5
-    dimensions = high - low
     root = bpy.data.objects.new("preview-root", None)
     bpy.context.scene.collection.objects.link(root)
     top_level = [obj for obj in bpy.context.scene.objects if obj != root and obj.parent is None]
     for obj in top_level:
         obj.parent = root
-    root.location = -center
+    import math
+
+    from mathutils import Quaternion, Vector
+
+    total = Quaternion((1, 0, 0), math.radians(opts.lean_x)) @ Quaternion((0, 1, 0), math.radians(opts.lean_y))
+    total @= Quaternion((0, 0, 1), math.radians(opts.yaw + opts.pre_rot_z))
+    if opts.flip180:
+        total @= Quaternion((1, 0, 0), math.pi)
+    if opts.upright_pca:
+        import numpy as np
+
+        pts = []
+        for obj in bpy.context.scene.objects:
+            if obj.type != "MESH":
+                continue
+            for vertex in obj.data.vertices:
+                pts.append(obj.matrix_world @ vertex.co)
+        cloud = np.array([tuple(p) for p in pts])
+        cloud -= cloud.mean(axis=0)
+        values, vectors = np.linalg.eigh((cloud.T @ cloud) / len(cloud))
+        long_axis = Vector(vectors[:, int(np.argmax(values))]).normalized()
+        if long_axis.z < 0:
+            long_axis = -long_axis
+        print("PCA_LONG_AXIS", tuple(round(v, 4) for v in long_axis))
+        total @= long_axis.rotation_difference(Vector((0, 0, 1)))
+    total @= Quaternion((0, 1, 0), math.radians(opts.pre_rot_y))
+    total @= Quaternion((1, 0, 0), math.radians(opts.pre_rot_x))
+    root.rotation_euler = total.to_euler()
+    bpy.context.view_layer.update()
+
+    meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+    if not meshes:
+        raise RuntimeError(f"No renderable mesh in {source}")
+    low, high = world_bounds(meshes)
+    center = (low + high) * 0.5
+    dimensions = high - low
 
     largest = max(dimensions)
     root.scale = Vector((2.0 / largest,) * 3)
+    root.location = -center
     bpy.context.view_layer.update()
 
     camera_data = bpy.data.cameras.new("Camera")

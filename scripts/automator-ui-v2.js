@@ -4,12 +4,13 @@ const path = require('path');
 const automator = require('miniprogram-automator');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const automationPort = process.env.WECHAT_AUTOMATION_PORT || '9420';
 const outDir = path.join(__dirname, '..', 'docs', 'screenshots', 'ui-v2');
 const stringify = (value) => { try { return typeof value === 'string' ? value : JSON.stringify(value); } catch (e) { return String(value); } };
 
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
-  const miniProgram = await automator.connect({ wsEndpoint: 'ws://localhost:9420' });
+  const miniProgram = await automator.connect({ wsEndpoint: 'ws://localhost:' + automationPort });
   const logs = [];
   miniProgram.on('console', (msg) => logs.push({ type: msg.type, text: (msg.args || []).map(stringify).join(' ') }));
   miniProgram.on('exception', (error) => logs.push({ type: 'exception', text: error && (error.message || String(error)) }));
@@ -54,21 +55,40 @@ const stringify = (value) => { try { return typeof value === 'string' ? value : 
     console.log('[locker]', page.path, JSON.stringify({ tab: (await page.data()).tab, focus: (await page.data()).focus && (await page.data()).focus.id }));
     await miniProgram.screenshot({ path: path.join(outDir, 'locker.png') });
     await page.callMethod('applyFocus', 'yehang');
-    const redeem = (await page.data()).focus;
-    if (redeem.actionLabel !== '兑换 · 3 烟票') throw new Error('locker redeem action mismatch: ' + redeem.actionLabel);
-    await page.callMethod('primaryAction');
-    await sleep(300);
-    if ((await page.data()).focus.id !== 'yehang' || !(await page.data()).focus.selected) throw new Error('locker redeem/select failed');
+    await sleep(250);
+    await miniProgram.screenshot({ path: path.join(outDir, 'locker-cig-yehang.png') });
+    const lockerData = await page.data();
+    const redeem = lockerData.focus;
+    await page.callMethod('applyFocus', 'yuanshan');
+    await sleep(250);
+    await miniProgram.screenshot({ path: path.join(outDir, 'locker-cig-yuanshan.png') });
+    await page.callMethod('applyFocus', 'yehang');
+    if (lockerData.tickets >= redeem.ticketCost) {
+      if (redeem.actionLabel !== '兑换 · 3 烟票') throw new Error('locker redeem action mismatch: ' + redeem.actionLabel);
+      await page.callMethod('primaryAction');
+      await sleep(300);
+      if ((await page.data()).focus.id !== 'yehang' || !(await page.data()).focus.selected) throw new Error('locker redeem/select failed');
+    } else {
+      const shortage = redeem.ticketCost - lockerData.tickets;
+      if (redeem.actionLabel !== '还差 ' + shortage + ' 张烟票') throw new Error('locker shortage action mismatch: ' + redeem.actionLabel);
+    }
     await page.callMethod('switchTab', { currentTarget: { dataset: { tab: 'ltr' } } });
     await page.callMethod('applyFocus', 'brass');
-    if (!(await page.data()).focus.actionLabel.includes('还差')) throw new Error('locker shortage reason missing');
+    await sleep(250);
+    await miniProgram.screenshot({ path: path.join(outDir, 'locker-lighter-brass.png') });
+    const brass = (await page.data()).focus;
+    if (!brass.owned && brass.ticketCost > (await page.data()).tickets) {
+      if (!brass.actionLabel.includes('还差')) throw new Error('locker shortage reason missing');
+    } else if (brass.owned && !['换上这只', '正在使用', '加油并换石'].includes(brass.actionLabel)) {
+      throw new Error('locker owned action mismatch: ' + brass.actionLabel);
+    }
 
     await miniProgram.reLaunch('/pages/ashtray/ashtray');
     await sleep(1000);
     page = await miniProgram.currentPage();
     console.log('[ashtray]', page.path, JSON.stringify({ entries: (await page.data()).entries.length }));
     await miniProgram.screenshot({ path: path.join(outDir, 'ashtray.png') });
-    const sample = { day: '2026-09-05', ts: 1788590400000, cigId: 'baiqiao', lighterId: 'lighter1', puffs: 3, seconds: 72, sceneId: 'car-rainy-night', endedEarly: true, cigName: '白桥', lighterName: '星盘黑金', sceneName: '深夜车内', when: '2026-09-05 · 20:00', time: '20:00', duration: '1分12秒', filterColor: '#6b4d92' };
+    const sample = { day: '2026-09-05', ts: 1788590400000, cigId: 'baiqiao', lighterId: 'lighter1', puffs: 3, seconds: 72, sceneId: 'car-rainy-night', endedEarly: true, cigName: '白桥', lighterName: '星盘合金', sceneName: '深夜车内', when: '2026-09-05 · 20:00', time: '20:00', duration: '1分12秒', filterColor: '#6b4d92' };
     await page.setData({ entries: [sample], recent: [sample], groups: [{ day: sample.day, items: [sample] }] });
     await page.callMethod('openEntry', { currentTarget: { dataset: { ts: sample.ts } } });
     if (!(await page.data()).detail || !(await page.data()).detail.endedEarly) throw new Error('ash detail did not open');

@@ -29,6 +29,11 @@
       "name": "modelLighter4",
       "root": "pkg-model-lighter4",
       "pages": ["asset/asset"]
+    },
+    {
+      "name": "modelEngraved",
+      "root": "pkg-model-engraved",
+      "pages": ["asset/asset"]
     }
   ],
   "window": {

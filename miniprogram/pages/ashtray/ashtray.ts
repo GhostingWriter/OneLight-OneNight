@@ -3,11 +3,12 @@ import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
 import { AshEntry } from '../../src/domain/persist';
 import { deriveHomeMode } from '../../src/ui/homeMode';
 import { DEV_UNLIMITED_SMOKING } from '../../src/game/ritualEconomy';
+import { modelBootstrapRoute } from '../../src/ui/lighterPresentation';
 
 type ViewEntry = AshEntry & { cigName: string; lighterName: string; sceneName: string; when: string; time: string; duration: string; filterColor: string };
 
 Page({
-  data: { statusBarH: 20, entries: [] as ViewEntry[], recent: [] as ViewEntry[], groups: [] as any[], detail: null as ViewEntry | null, detailRows: [] as Array<{ label: string; value: string }>, actionLabel: '回到今晚', canStart: false, activeCigId: 'baiqiao' },
+  data: { statusBarH: 20, entries: [] as ViewEntry[], recent: [] as ViewEntry[], groups: [] as any[], detail: null as ViewEntry | null, detailRows: [] as Array<{ label: string; value: string }>, actionLabel: '回到今晚', canStart: false, activeCigId: 'baiqiao', activeLighterId: 'lighter1' },
 
   async onShow() {
     const d = await ensureSettled();
@@ -33,7 +34,8 @@ Page({
     const home = deriveHomeMode(d, DEV_UNLIMITED_SMOKING);
     this.setData({
       statusBarH: win.statusBarHeight || 20, entries: entries, recent: entries.slice(0, 5), groups: grouped,
-      actionLabel: home.canStart ? '开始今晚' : '回到今晚', canStart: home.canStart, activeCigId: d.inventory.activeCigId,
+      actionLabel: home.canStart ? '开始今晚' : '回到今晚', canStart: home.canStart,
+      activeCigId: d.inventory.activeCigId, activeLighterId: d.inventory.activeLighterId,
     });
   },
   openEntry(e: any) {
@@ -51,7 +53,7 @@ Page({
   },
   closeDetail() { this.setData({ detail: null, detailRows: [] }); },
   startOrHome() {
-    if (this.data.canStart) return wx.navigateTo({ url: '/pkg-ritual/ritual/ritual?cigId=' + this.data.activeCigId });
+    if (this.data.canStart) return wx.navigateTo({ url: modelBootstrapRoute(this.data.activeLighterId, this.data.activeCigId) });
     const pages = getCurrentPages();
     if (pages.length > 1) wx.navigateBack(); else wx.reLaunch({ url: '/pages/index/index' });
   },

@@ -14,6 +14,7 @@
     "enhance": false,
     "postcss": false,
     "compileWorklet": false,
+    "ignoreDevUnusedFiles": false,
     "uglifyFileName": false,
     "uploadWithSourceMap": true,
     "packNpmManually": false,
@@ -29,7 +30,7 @@
       "outputPath": ""
     }
   },
-  "libVersion": "3.17.2",
+  "libVersion": "3.16.2",
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [

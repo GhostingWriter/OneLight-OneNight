@@ -9,6 +9,7 @@ import { consumeQuotaForRitual, DEV_UNLIMITED_SMOKING } from '../../src/game/rit
 import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
 import { newLighter } from '../../src/domain/lighter';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
+import { modelBootstrapRoute } from '../../src/ui/lighterPresentation';
 
 const PHASE_UI: Record<StagePhase, { label: string; eyebrow: string; primary: string; target: RitualHotspotId | '' }> = {
   PICK: { label: '备火', eyebrow: 'TOUCH THE OBJECT', primary: '拿起打火机', target: 'lighter' },
@@ -57,6 +58,13 @@ Page({
   async prepareAccess(query: any) {
     const save = await ensureSettled();
     const cigId = (query.cigId as string) || save.inventory.activeCigId;
+    // Direct/deep links also pass through the selected model package once.
+    // Its page can only execute after the package (including assets/lighter.glb)
+    // has finished downloading on a physical device.
+    if (query.modelReady !== save.inventory.activeLighterId) {
+      wx.redirectTo({ url: modelBootstrapRoute(save.inventory.activeLighterId, cigId) });
+      return;
+    }
     const allowed = DEV_UNLIMITED_SMOKING ? true : (cigId === 'baiqiao' ? !save.quota.dayUsed : (save.inventory.cigCounts[cigId] || 0) > 0);
     if (!allowed) {
       wx.showToast({ title: cigId === 'baiqiao' ? '今天的额度用完了' : '库存里没有这支烟', icon: 'none' });

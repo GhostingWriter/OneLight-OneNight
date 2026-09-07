@@ -13,17 +13,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   let page;
   if (targetLighterId) {
-    // Select the requested model in a reversible copy of the save. Going
-    // through the locker makes this diagnostic depend on a recycled page
-    // wrapper in older versions of miniprogram-automator.
-    await mp.evaluate((id) => {
-      const d = wx.getStorageSync('jiegehuo_save');
-      if (!d || !d.inventory) throw new Error('save/inventory missing');
-      d.inventory.activeLighterId = id;
-      if (!d.inventory.lighters.some((item) => item.specId === id)) {
-        d.inventory.lighters.push({ specId: id, strikes: 0, oil: 100, flint: 100, dead: false });
-      }
-      wx.setStorageSync('jiegehuo_save', d);
+    // Use the page's automation-only domain selector so the in-memory store and
+    // persisted save agree; mutating wx storage alone leaves GameStore.cache stale.
+    await mp.reLaunch('/pages/locker/locker?tab=ltr');
+    await sleep(1200);
+    await mp.evaluate(async (modelId) => {
+      const routePage = getCurrentPages()[getCurrentPages().length - 1];
+      await routePage.debugSelectLighter(modelId);
     }, targetLighterId);
     console.log('[select-done]', targetLighterId);
     await mp.reLaunch('/pkg-ritual/ritual/ritual?cigId=baiqiao');
@@ -43,8 +39,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(5000);
   page = await mp.currentPage();
   await mp.evaluate(() => { Math.random = () => 0.5; globalThis.__page = null; });
-  console.log('[page]', page.path);
-  if (page.path !== 'pkg-ritual/ritual/ritual') process.exit(1);
+  const route = await mp.evaluate(() => getCurrentPages()[getCurrentPages().length - 1].route);
+  console.log('[page]', route);
+  if (route !== 'pkg-ritual/ritual/ritual') process.exit(1);
 
   // 抓 [2d] getContext 噪声的调用栈（console.error 通道，包装后重入仪式页触发）
   await mp.evaluate(() => {
@@ -75,20 +72,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // Use the page's accessibility fallback for state changes. The close-up camera
   // above deliberately moves the model, so stale hard-coded touch coordinates
   // no longer describe the projected lighter/wheel hotspots.
-  await page.callMethod('onFallbackTap');
+  await mp.evaluate(() => globalThis.__page.onFallbackTap());
   await sleep(500);
   console.log('[phase]', await phase());
 
   // STRIKE：备用交互与手势共用 performStrike，因此仍覆盖真实火星/点火链路。
   for (let i = 0; i < 4; i++) {
-    await page.callMethod('onFallbackTap');
-    await sleep(300);
-    // 火星存活窗口内抓帧
-    await mp.screenshot({ path: 'docs/screenshots/lighter-sparks-' + i + '.png' });
-    await sleep(400);
-    const ph = await phase();
-    console.log('[strike', i + 1, ']', ph);
+    const strikeState = await mp.evaluate(() => {
+      const p = globalThis.__page;
+      p.performStrike();
+      return {
+        phase: p.director.phase,
+        lit: p.director.lighterLit,
+        lighter: p.director.lighter,
+        spec: p.lighterSpec && { id: p.lighterSpec.id, kind: p.lighterSpec.kind },
+      };
+    });
+    const ph = strikeState.phase;
+    console.log('[strike', i + 1, ']', ph, JSON.stringify(strikeState));
     if (ph === 'LIGHT') break;
+    await sleep(150);
+    // Only failed strikes stay in STRIKE and expose the short spark burst.
+    await mp.screenshot({ path: 'docs/screenshots/lighter-' + (targetLighterId || 'active') + '-sparks-' + i + '.png' });
+    await sleep(150);
   }
 
   if (await phase() !== 'LIGHT') throw new Error('lighter never reached LIGHT');
@@ -111,7 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   console.log('[anchors]', JSON.stringify(anchors));
   if (anchors.phase !== 'LIGHT' || !anchors.lighterLit) throw new Error('runtime flame was not lit');
-  await mp.screenshot({ path: 'docs/screenshots/lighter-flame.png' });
+  await mp.screenshot({ path: 'docs/screenshots/lighter-' + (targetLighterId || 'active') + '-flame.png' });
 
   const errs = logs.filter((l) => l.type === 'error' || l.type === 'exception');
   console.log('[errs]', errs.length, errs.slice(0, 3).map((e) => (e.text || '').slice(0, 120)));

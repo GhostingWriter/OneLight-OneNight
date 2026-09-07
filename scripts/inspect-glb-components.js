@@ -1,5 +1,5 @@
 // Inspect connected triangle components in a single-primitive GLB mesh.
-// Usage: node scripts/inspect-glb-components.js glb/lighter2.glb
+// Usage: node scripts/inspect-glb-components.js glb/雕花款-5w.glb
 const fs = require('fs');
 
 const file = process.argv[2];

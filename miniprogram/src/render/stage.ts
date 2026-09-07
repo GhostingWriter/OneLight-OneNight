@@ -20,6 +20,7 @@ export const RITUAL_LIGHTER_SCALE_BY_ID: Record<string, number> = {
   lighter2: .72,
   lighter3: .72,
   lighter4: .74,
+  engraved: .72,
 };
 export const RITUAL_ASHTRAY_SCALE = .68;
 
@@ -40,13 +41,20 @@ export class RitualStage {
   private cigTarget: THREE.Vector3;
   private cigSmokeTarget: THREE.Vector3;
   private cigScaleTarget: THREE.Vector3;
+  private cigBaseRotX: number;
+  private cigBaseRotZ: number;
   private cigRotXTarget: number;
   private cigRotZTarget: number;
   private lighterBase: THREE.Vector3;
   private lighterTarget: THREE.Vector3;
   private lighterScaleBase: number;
   private lighterScaleTarget: THREE.Vector3;
+  private ashtrayBase: THREE.Vector3;
+  private ashtraySmoke: THREE.Vector3;
+  private ashtrayTarget: THREE.Vector3;
+  private ashtrayScaleTarget: THREE.Vector3;
   private phase: string;
+  private exhaleLocal: THREE.Vector3;
   exhaleOrigin: THREE.Vector3;            // 吐烟发射点：随取景布局算出，ritual 层不再写死坐标
   cig: CigaretteMesh;
   lighter!: LighterMesh;                  // 工厂 create() 异步装配后赋值（GLB 加载是异步；! 为 TS 断言编译期擦除）
@@ -61,13 +69,20 @@ export class RitualStage {
     this.cigTarget = new THREE.Vector3();
     this.cigSmokeTarget = new THREE.Vector3();
     this.cigScaleTarget = new THREE.Vector3(1, 1, 1);
+    this.cigBaseRotX = 0;
+    this.cigBaseRotZ = -.62;
     this.cigRotXTarget = 0;
-    this.cigRotZTarget = 0;
+    this.cigRotZTarget = this.cigBaseRotZ;
     this.lighterBase = new THREE.Vector3();
     this.lighterTarget = new THREE.Vector3();
     this.lighterScaleBase = 1;
     this.lighterScaleTarget = new THREE.Vector3(1, 1, 1);
+    this.ashtrayBase = new THREE.Vector3(-.34, -.90, 2.28);
+    this.ashtraySmoke = new THREE.Vector3(-.48, -1.04, 2.18);
+    this.ashtrayTarget = new THREE.Vector3(-.84, -1.42, 2.12);
+    this.ashtrayScaleTarget = new THREE.Vector3(.001, .001, .001);
     this.phase = 'PICK';
+    this.exhaleLocal = new THREE.Vector3();
     this.exhaleOrigin = new THREE.Vector3();
     this.fx = new RitualFX();
     scene.background = new THREE.Color(0x130d09);   // 暖暗棕黑（参考截图定调：暗棕氛围，非纯黑非冷蓝）
@@ -116,7 +131,13 @@ export class RitualStage {
     const tipY = halfHCig * (1 - TOP_MARGIN * 2);         // 烟尖 y → 顶留白恰为 24% 屏高
     const cigY = tipY - CIG_LEN;                          // 组原点在滤嘴底端，烟自原点向上长到烟尖
     this.cig = new CigaretteMesh(cigSpec);
-    this.cig.group.position.set(0, cigY, cigZ);
+    // Opening composition: a relaxed diagonal from lower-left toward the
+    // ignition area. Keeping this axis through LIGHT avoids the rigid upright
+    // overlap seen in the first pass and gives the flame a clear approach path.
+    const openingTip = new THREE.Vector3(.22, Math.min(.58, tipY), cigZ);
+    const openingSpan = new THREE.Vector3(0, CIG_LEN, 0).applyEuler(new THREE.Euler(0, 0, this.cigBaseRotZ));
+    this.cig.group.position.copy(openingTip.sub(openingSpan));
+    this.cig.group.rotation.z = this.cigBaseRotZ;
     this.cigBase.copy(this.cig.group.position);
     this.cigTarget.copy(this.cigBase);
     // SMOKE 微距构图：烟从左下斜入，燃烧头停在右侧偏中，为上升烟丝留出半屏空间。
@@ -137,13 +158,13 @@ export class RitualStage {
     this.keyLight.position.set(1.6, cigY + 1.7, cigZ + 1.3);
     this.keyTarget.position.set(0, cigY + 0.35, cigZ);
     this.fillLight.position.set(-2.2, cigY + 0.2, cigZ + 1.2);
-    this.exhaleOrigin.set(0, cigY - 0.25, cigZ - 0.6);   // 吐烟点沿用旧相对位（烟中段前下方）
+    this.exhaleOrigin.set(-.58, cigY - 0.08, cigZ - 0.6);
 
     // 打火机（配角）装配挪到 create()；烟灰缸是掐灭阶段的真实交互目标。
-    // Keep the whole tray inside the portrait viewport: it remains peripheral
-    // before STUB, but is still a visible, trustworthy drag target.
-    this.ashtray.scale.setScalar(RITUAL_ASHTRAY_SCALE);
-    this.ashtray.position.set(-0.26, -0.88, 2.42);
+    // The tray belongs to the smoking action, not the preparation tableau. It
+    // starts below frame, then enters quietly in SMOKE and comes forward for STUB.
+    this.ashtray.scale.setScalar(.001);
+    this.ashtray.position.copy(this.ashtrayTarget);
     scene.add(this.ashtray);
     this.fx.addTo(scene);
   }
@@ -201,8 +222,13 @@ export class RitualStage {
     this.cig.group.scale.lerp(this.cigScaleTarget, poseEase);
     this.cig.group.rotation.x += (this.cigRotXTarget - this.cig.group.rotation.x) * poseEase;
     this.cig.group.rotation.z += (this.cigRotZTarget - this.cig.group.rotation.z) * poseEase;
+    // The mouth-side exhale source follows the cigarette instead of lingering
+    // at the old upright layout after the cigarette rotates into close-up.
+    this.exhaleOrigin.copy(this.cig.group.localToWorld(this.exhaleLocal.set(0, .16, -.18)));
     this.lighter.group.position.lerp(this.lighterTarget, poseEase);
     this.lighter.group.scale.lerp(this.lighterScaleTarget, poseEase);
+    this.ashtray.position.lerp(this.ashtrayTarget, poseEase);
+    this.ashtray.scale.lerp(this.ashtrayScaleTarget, poseEase);
     this.lighter.update(dtSec);
     this.fx.update(dtSec);
   }
@@ -221,14 +247,28 @@ export class RitualStage {
     this.phase = phase;
     this.cigTarget.copy(this.cigBase);
     this.cigScaleTarget.set(1, 1, 1);
-    this.cigRotXTarget = 0;
-    this.cigRotZTarget = 0;
+    this.cigRotXTarget = this.cigBaseRotX;
+    this.cigRotZTarget = this.cigBaseRotZ;
     this.lighterTarget.copy(this.lighterBase);
     this.lighterScaleTarget.setScalar(this.lighterScaleBase);
-    if (phase === 'STRIKE' || phase === 'LIGHT') {
+    this.ashtrayTarget.set(-.84, -1.42, 2.12);
+    this.ashtrayScaleTarget.setScalar(.001);
+    if (phase === 'STRIKE') {
       this.lighterTarget.x -= 0.10;
-      this.lighterTarget.y += 0.08;
+      this.lighterTarget.y += 0.22;
       this.lighterTarget.z += 0.10;
+    }
+    if (phase === 'LIGHT') {
+      // Place the real per-model wick directly under the cigarette tip. This
+      // uses the GLB anchor, so differently shaped scans converge on one pose.
+      this.lighter.group.updateMatrixWorld(true);
+      const wickLocal = this.lighter.group.worldToLocal(this.lighter.wickWorld().clone());
+      const emberLocal = this.cig.group.worldToLocal(this.cig.emberTipWorld().clone());
+      const tipOffset = emberLocal
+        .multiply(this.cigScaleTarget)
+        .applyEuler(new THREE.Euler(this.cigRotXTarget, 0, this.cigRotZTarget));
+      const desiredWick = this.cigTarget.clone().add(tipOffset).add(new THREE.Vector3(0, -.12, .06));
+      this.lighterTarget.copy(desiredWick).sub(wickLocal.multiplyScalar(this.lighterScaleBase));
     }
     if (phase === 'SMOKE') {
       this.cigTarget.copy(this.cigSmokeTarget);
@@ -239,15 +279,27 @@ export class RitualStage {
       this.lighterTarget.y -= .16;
       this.lighterTarget.z -= .76;
       this.lighterScaleTarget.setScalar(this.lighterScaleBase * .58);
+      this.ashtrayTarget.copy(this.ashtraySmoke);
+      this.ashtrayScaleTarget.setScalar(RITUAL_ASHTRAY_SCALE * .58);
     }
     if (phase === 'STUB' || phase === 'ARCHIVE') {
-      const stub = this.ashtrayTargetWorld();
-      this.cigTarget.copy(stub);
-      this.cigTarget.y += .04;
+      this.ashtray.updateMatrixWorld(true);
+      const currentStub = this.ashtrayTargetWorld();
+      const stubLocal = this.ashtray.worldToLocal(currentStub.clone());
+      this.ashtrayTarget.copy(this.ashtrayBase);
+      this.ashtrayScaleTarget.setScalar(RITUAL_ASHTRAY_SCALE);
       this.cigRotXTarget = .08;
       this.cigRotZTarget = -.34;
+      const desiredStub = this.ashtrayBase.clone().add(stubLocal.multiplyScalar(RITUAL_ASHTRAY_SCALE));
+      desiredStub.y += .04;
+      const emberLocal = this.cig.group.worldToLocal(this.cig.emberTipWorld().clone())
+        .multiply(this.cigScaleTarget)
+        .applyEuler(new THREE.Euler(this.cigRotXTarget, 0, this.cigRotZTarget));
+      this.cigTarget.copy(desiredStub).sub(emberLocal);
       this.lighterTarget.y -= 0.18;
-      this.lighterScaleTarget.setScalar(this.lighterScaleBase * .90);
+      this.lighterTarget.x += .42;
+      this.lighterTarget.z -= .82;
+      this.lighterScaleTarget.setScalar(this.lighterScaleBase * .42);
     }
   }
 
@@ -261,13 +313,14 @@ export class RitualStage {
     };
     const lighterCenter = this.lighter.group.localToWorld(new THREE.Vector3(0, this.lighter.interactionHeight * .46, 0));
     const cigCenter = this.cig.group.localToWorld(new THREE.Vector3(0, this.phase === 'SMOKE' ? .86 : .62, 0));
-    const ashCenter = this.ashtrayTargetWorld();
     push('lighter', lighterCenter, .18);
     push('wheel', this.lighter.wheelWorld().clone(), .10);
     push('wick', this.lighter.wickWorld().clone(), .10);
     push('cigarette', cigCenter, .14);
     push('ember', this.cig.emberTipWorld().clone(), .10);
-    push('ashtray', ashCenter, .19);
+    if (this.phase === 'SMOKE' || this.phase === 'STUB' || this.phase === 'ARCHIVE') {
+      push('ashtray', this.ashtrayTargetWorld(), .19);
+    }
     return spots;
   }
 

@@ -1,6 +1,6 @@
 :host { display: block; }
 .poster { position: relative; width: 100%; height: 100%; }
-.poster-image { width: 100%; height: 100%; }
+.poster-image { width: 100%; height: 100%; transform-origin: center; }
 .poster-fallback { position: absolute; inset: 8%; transform-origin: center; }
 .fallback-pack-lid,.fallback-pack-body { position: absolute; left: 19%; width: 62%; box-sizing: border-box; border: 2rpx solid rgba(106,91,73,.75); background: linear-gradient(145deg,#f5eee0,#cfc3ae); box-shadow: inset 0 0 18rpx rgba(255,255,255,.55),0 18rpx 30rpx rgba(0,0,0,.35); }
 .fallback-pack-lid { top: 5%; height: 30%; transform: skewY(-7deg); }
@@ -13,8 +13,7 @@
 .poster-sigil { width: 34rpx; height: 17rpx; margin: 0 auto 6rpx; border: 2rpx solid currentColor; border-bottom: 0; border-radius: 36rpx 36rpx 0 0; }
 .poster-name { font-size: 27rpx; letter-spacing: 6rpx; }
 .poster-caption { margin-top: 4rpx; font-size: 13rpx; letter-spacing: 2rpx; opacity: .72; white-space: nowrap; }
-.tone-yehang .poster-mark { color: #3e526f; }
-.tone-yuanshan .poster-mark { color: #78622f; }
-.compact.tone-yehang .poster-image { filter: hue-rotate(175deg) saturate(.65); }
-.compact.tone-yuanshan .poster-image { filter: sepia(.25) saturate(.9); }
+.poster-mark { z-index: 2; }
+.tone-yehang .poster-mark { color: #d6e0ee; text-shadow: 0 2rpx 8rpx rgba(0,0,0,.65); }
+.tone-yuanshan .poster-mark { color: #5f4c22; }
 .compact .poster-mark { display: none; }

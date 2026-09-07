@@ -8,27 +8,27 @@
 .kicker { color: var(--text-3); font-size: 17rpx; letter-spacing: 6rpx; }
 .brand { margin-top: 5rpx; color: var(--text-1); font-size: 50rpx; letter-spacing: 11rpx; line-height: 1.2; }
 .sound { min-width: 88rpx; min-height: 64rpx; display: flex; align-items: center; justify-content: center; color: var(--text-3); font-size: 20rpx; letter-spacing: 3rpx; border-bottom: 1rpx solid var(--hairline); }
-.metrics { position: relative; z-index: 3; display: flex; align-items: center; margin: 22rpx 42rpx 0; color: var(--text-3); }
+.metrics { position: relative; z-index: 3; display: flex; align-items: center; margin: 24rpx 42rpx 0; padding-bottom: 24rpx; color: var(--text-3); }
 .metrics>view:not(.metric-line) { flex: 1; display: flex; align-items: baseline; gap: 10rpx; }
 .metric-value { color: var(--brass-hi); font-family: var(--serif); font-size: 34rpx; font-variant-numeric: tabular-nums; }
 .metric-label { font-size: 19rpx; letter-spacing: 3rpx; }
 .metric-line { width: 1rpx; height: 24rpx; margin: 0 24rpx; background: var(--hairline); }
-.desk { position: relative; z-index: 2; flex: 1; min-height: 510rpx; margin-top: 4rpx; overflow: hidden; }
+.desk { position: relative; z-index: 2; flex: 1; min-height: 510rpx; margin-top: 0; overflow: hidden; }
 .window-glow { position: absolute; left: 18%; right: 5%; top: 8%; height: 58%; background: radial-gradient(ellipse, rgba(119,86,56,.18), rgba(35,23,15,.04) 58%, transparent 74%); filter: blur(12rpx); }
 .table-edge { position: absolute; left: -10%; right: -10%; bottom: 10%; height: 2rpx; background: linear-gradient(90deg, transparent, rgba(216,155,82,.32), transparent); box-shadow: 0 10rpx 44rpx rgba(120,66,28,.26); }
 .object { position: absolute; transition: transform var(--normal) var(--ease-out); }
 .object:active { filter: brightness(1.1); }
 .object-halo { position: absolute; left: 8%; right: 8%; bottom: 4%; height: 20%; border-radius: 50%; background: rgba(228,160,87,.13); filter: blur(22rpx); }
-.pack-object { left: 6rpx; top: 12rpx; width: 470rpx; height: 450rpx; transform-origin: 48% 70%; }
+.pack-object { left: 6rpx; top: 0; width: 470rpx; height: 450rpx; transform-origin: 48% 70%; }
 .object-poster-fill { position: absolute; inset: 0; width: 100%; height: 100%; }
 .object-label { position: absolute; left: 58rpx; bottom: 18rpx; display: flex; flex-direction: column; gap: 4rpx; color: var(--text-3); font-size: 18rpx; letter-spacing: 3rpx; }
 .object-label text+text { color: var(--text-2); font-size: 21rpx; }
 .object-label.right { left: auto; right: 24rpx; text-align: right; }
 .lighter-object { right: 12rpx; bottom: 32rpx; width: 320rpx; height: 350rpx; transform-origin: 48% 78%; }
-.loose-cig { position: absolute; z-index: 3; left: 47%; top: 36%; width: 300rpx; height: 28rpx; display: flex; filter: drop-shadow(0 10rpx 10rpx rgba(0,0,0,.8)); pointer-events: none; transition: transform var(--normal) var(--ease-out); transform-origin: 50% 50%; }
-.cig-filter { width: 92rpx; border-radius: 14rpx 0 0 14rpx; box-shadow: inset 0 2rpx 2rpx rgba(255,255,255,.24); }
+.loose-cig { position: absolute; z-index: 3; left: 47%; top: 31%; width: 300rpx; height: 28rpx; display: flex; filter: drop-shadow(0 10rpx 10rpx rgba(0,0,0,.8)); pointer-events: none; transition: transform var(--normal) var(--ease-out); transform-origin: 50% 50%; }
+.cig-filter { width: 92rpx; border-radius: 4rpx 0 0 4rpx; box-shadow: inset 0 2rpx 2rpx rgba(255,255,255,.24); }
 .cig-band { width: 10rpx; background: linear-gradient(90deg, #8f672a, #f1d184, #9f7533); }
-.cig-paper { flex: 1; border-radius: 0 14rpx 14rpx 0; background: linear-gradient(180deg, #fffaf0, #d9cfbb); }
+.cig-paper { flex: 1; border-radius: 0 4rpx 4rpx 0; background: linear-gradient(180deg, #fffaf0, #d9cfbb); }
 .night-copy { position: relative; z-index: 4; flex: none; margin: -6rpx 42rpx 26rpx; min-height: 86rpx; }
 .copy-rule { width: 54rpx; height: 1rpx; background: var(--brass); margin-bottom: 14rpx; }
 .copy-main { color: var(--text-1); font-size: 25rpx; letter-spacing: 2rpx; }
@@ -36,9 +36,9 @@
 .health-warn { position: relative; z-index: 4; flex: none; padding: 0 0 calc(env(safe-area-inset-bottom) + 8rpx); font-size: 17rpx; }
 @media (max-height: 650px) {
   .night-page { min-height: 568px; }
-  .metrics { margin-top: 8rpx; }
+  .metrics { margin-top: 8rpx; padding-bottom: 12rpx; }
   .desk { min-height: 380rpx; }
-  .pack-object { width: 390rpx; height: 360rpx; top: -12rpx; }
+  .pack-object { width: 390rpx; height: 360rpx; top: 0; }
   .lighter-object { width: 270rpx; height: 290rpx; bottom: 0; }
   .night-copy { margin-bottom: 12rpx; }
 }

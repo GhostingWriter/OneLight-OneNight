@@ -10,12 +10,13 @@
     <view class="tickets"><text>{{tickets}}</text> 烟票</view>
   </view>
 
-  <view wx:if="{{focus}}" class="focus-stage">
+  <view wx:if="{{focus}}" class="focus-stage" catchtouchstart="onStageTouchStart" catchtouchmove="onStageTouchMove" catchtouchend="onStageTouchEnd" catchtouchcancel="onStageTouchEnd">
     <view class="stage-orbit orbit-a"></view><view class="stage-orbit orbit-b"></view>
-    <object-poster wx:if="{{focus.kind === 'cig'}}" class="focus-pack" kind="pack" src="/assets/ui/pack-open.png" object-id="{{focus.id}}" name="{{focus.name}}"/>
-    <object-poster wx:else class="focus-lighter kind-{{focus.id}}" kind="lighter" src="{{focus.poster}}" scale="{{focus.posterScale}}" object-id="{{focus.id}}" show-mark="{{false}}"/>
+    <object-poster wx:if="{{focus.kind === 'cig'}}" class="focus-pack" kind="pack" src="{{focus.poster}}" object-id="{{focus.id}}" name="{{focus.name}}"/>
+    <object-poster wx:else class="focus-lighter kind-{{focus.id}}" style="transform: translate(-50%,-50%) perspective(1100rpx) rotateY({{tiltY}}deg) rotateX({{tiltX}}deg)" kind="lighter" src="{{focus.poster}}" object-id="{{focus.id}}" show-mark="{{false}}"/>
     <view class="focus-shadow"></view>
     <view wx:if="{{focus.selected}}" class="using">正在使用</view>
+    <view wx:if="{{tab === 'ltr'}}" class="stage-hint">拖 动 把 玩 · 松 手 回 正</view>
   </view>
 
   <view wx:if="{{focus}}" class="focus-copy">
@@ -28,8 +29,8 @@
     <view class="film-row">
       <view wx:for="{{tab === 'cig' ? cigs : lighters}}" wx:key="id" class="film-item {{focus.id === item.id ? 'on' : ''}}" data-id="{{item.id}}" bindtap="focusItem">
         <view class="film-visual">
-          <object-poster wx:if="{{item.kind === 'cig'}}" class="film-pack" kind="pack" compact="{{true}}" src="/assets/ui/pack-open.png" object-id="{{item.id}}" show-mark="{{false}}"/>
-          <object-poster wx:else class="film-lighter kind-{{item.id}}" kind="lighter" compact="{{true}}" scale="{{item.posterScale}}" src="{{item.poster}}" object-id="{{item.id}}" show-mark="{{false}}"/>
+          <object-poster wx:if="{{item.kind === 'cig'}}" class="film-pack" kind="pack" compact="{{true}}" src="{{item.poster}}" object-id="{{item.id}}" show-mark="{{false}}"/>
+          <object-poster wx:else class="film-lighter kind-{{item.id}}" kind="lighter" compact="{{true}}" src="{{item.poster}}" object-id="{{item.id}}" show-mark="{{false}}"/>
         </view>
         <view class="film-name">{{item.name}}</view>
         <view wx:if="{{item.selected}}" class="film-dot"></view>
@@ -43,5 +44,5 @@
   </view>
   <view class="health-warn">吸烟有害健康</view>
 
-  <info-sheet show="{{infoOpen && focus}}" eyebrow="OBJECT NOTES" title="{{focus.name}}" copy="{{focus.blurb}}" rows="{{infoRows}}" close-label="收起资料" bind:close="closeInfo"/>
+  <info-sheet show="{{infoOpen}}" eyebrow="OBJECT NOTES" title="{{infoTitle}}" copy="{{infoCopy}}" rows="{{infoRows}}" close-label="收起资料" bind:close="closeInfo"/>
 </view>

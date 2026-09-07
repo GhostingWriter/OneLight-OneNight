@@ -30,5 +30,5 @@
   <view class="ash-action"><button class="v2-action" bindtap="startOrHome">{{actionLabel}}</button></view>
   <view class="health-warn">吸烟有害健康</view>
 
-  <info-sheet show="{{!!detail}}" eyebrow="{{detail.when}}" title="{{detail.cigName}}" copy="{{detail.endedEarly ? '火提前熄了，也算一个句号。' : '这一根已经安静地熄灭。'}}" rows="{{detailRows}}" close-label="放回烟灰缸" bind:close="closeDetail"/>
+  <info-sheet show="{{!!detail}}" eyebrow="{{detail ? detail.when : ''}}" title="{{detail ? detail.cigName : ''}}" copy="{{detail && detail.endedEarly ? '火提前熄了，也算一个句号。' : '这一根已经安静地熄灭。'}}" rows="{{detailRows}}" close-label="放回烟灰缸" bind:close="closeDetail"/>
 </view>

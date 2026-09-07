@@ -34,10 +34,10 @@ npm test -- --runInBand
 pwsh -File scripts/build-model-assets.ps1
 ```
 
-构建会执行 weld、减面、量化、纹理缩放与 JPEG 转换，并确保每个模型分包中的 GLB
-不超过 1.9 MB。`lighter2.glb` 的扫描火焰通过
-`scripts/remove-lighter2-flame.js` 的哈希与连通组件审计规则移除；运行时火焰由
-`miniprogram/src/render/flameEffect.ts` 生成。
+构建会执行 weld、按资产需要减面、量化与纹理缩放，并确保每个模型分包中的 GLB
+不超过 1.9 MB。原生 5 万面模型会跳过二次减面；打火机仅将 baseColor 转为 JPEG，
+normal 与 metallicRoughness 保留 PNG，避免金属高光和雕花细节出现有损压缩伪影。
+运行时火焰由 `miniprogram/src/render/flameEffect.ts` 生成。
 
 ## 自动化验收
 
@@ -49,7 +49,7 @@ node scripts/automator-model-assets.js
 node scripts/automator-ritual-v2.js gesture
 node scripts/automator-ritual-v2.js fallback
 node scripts/automator-ritual-v2.js early
-node scripts/automator-flame-check.js lighter2
+node scripts/automator-flame-check.js engraved
 ```
 
 精选验收截图位于 `docs/screenshots/ui-v2/`、`docs/screenshots/model-runtime/` 和
@@ -57,6 +57,6 @@ node scripts/automator-flame-check.js lighter2
 
 ## 已知开发者工具问题
 
-微信基础库 3.17.2 在部分 Windows 开发者工具版本中可能触发内部
-`getPageTypeById` 异常。此问题与业务代码无关；遇到时可临时切换到 3.16.2 完成调试，
-再恢复项目指定版本。
+微信基础库 3.17.2 在当前 Windows 开发者工具中会间歇触发内部
+`getPageTypeById` / `FLOW_ALLOC_NODE_ID` 异常。项目调试基线固定为 3.16.2；
+真机预览与上传前仍需用目标正式基础库完成兼容验证。

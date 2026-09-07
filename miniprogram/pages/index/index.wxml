@@ -5,16 +5,16 @@
   <view class="ambient ambient-a"></view>
   <view class="ambient ambient-b"></view>
   <view class="grain"></view>
-  <view class="safe-top" style="height: {{statusBarH + 8}}px"></view>
+  <view class="safe-top" style="height: {{homeTopInsetH}}px"></view>
   <view class="topbar">
     <view>
       <view class="kicker">ONE LIGHT · ONE NIGHT</view>
       <view class="brand serif">借个火</view>
     </view>
-    <view class="sound" bindtap="toggleSound" aria-label="切换音效">{{soundOn ? '声 · 开' : '声 · 关'}}</view>
+    <view id="home-sound" class="sound" bindtap="toggleSound" aria-label="切换音效">{{soundOn ? '声 · 开' : '声 · 关'}}</view>
   </view>
 
-  <view class="metrics">
+  <view id="home-metrics" class="metrics">
     <view><text class="metric-value">{{quotaLeft}}</text><text class="metric-label">今晚</text></view>
     <view class="metric-line"></view>
     <view><text class="metric-value">{{tickets}}</text><text class="metric-label">烟票</text></view>
@@ -25,9 +25,9 @@
   <view class="desk" bindtouchstart="onDeskTouchStart" bindtouchmove="onDeskTouchMove" bindtouchend="onDeskTouchEnd" bindtouchcancel="onDeskTouchEnd">
     <view class="window-glow"></view>
     <view class="table-edge"></view>
-    <view class="object pack-object tone-{{activeCigId}}" style="transform: translate3d({{deskShiftX}}px, {{deskShiftY}}px, 0) rotate(-4deg)" data-tab="cig" catchtap="goLocker">
+    <view id="home-pack" class="object pack-object tone-{{activeCigId}}" style="transform: translate3d({{deskShiftX}}px, {{deskShiftY}}px, 0) rotate(-4deg)" data-tab="cig" catchtap="goLocker">
       <view class="object-halo"></view>
-      <object-poster class="object-poster-fill" kind="pack" src="/assets/ui/pack-open.png" object-id="{{activeCigId}}" name="{{activeCigName}}" caption="{{cigRarityLabel}} · {{cigStockText}}"/>
+      <object-poster class="object-poster-fill" kind="pack" src="{{cigPoster}}" object-id="{{activeCigId}}" name="{{activeCigName}}" caption="{{cigRarityLabel}} · {{cigStockText}}"/>
       <view class="object-label"><text>烟盒</text><text>{{activeCigName}}</text></view>
     </view>
     <view class="loose-cig" style="transform: translate3d({{cigShiftX}}px, {{cigShiftY}}px, 0) rotate(72deg)">
@@ -35,7 +35,7 @@
     </view>
     <view class="object lighter-object" style="transform: translate3d({{lighterShiftX}}px, {{lighterShiftY}}px, 0) rotate(3deg)" data-tab="ltr" catchtap="goLocker">
       <view class="object-halo"></view>
-      <object-poster class="object-poster-fill" kind="lighter" src="{{lighterPoster}}" object-id="{{activeLighterId}}" scale="{{lighterPosterScale}}" show-mark="{{false}}"/>
+      <object-poster class="object-poster-fill" kind="lighter" src="{{lighterPoster}}" object-id="{{activeLighterId}}" show-mark="{{false}}"/>
       <view class="object-label right"><text>取火</text><text>{{activeLighterName}}</text></view>
     </view>
   </view>

@@ -4,44 +4,51 @@ import * as THREE from 'three-platformize';
 import { GLTFLoader } from '../GLTFLoader';
 
 export interface LighterModelConfig {
-  packageName: string;
   path: string;
   rotation: [number, number, number];
+  /** Extra in-screen straightening (radians about world Z) for scans whose long axis is tilted off the coordinate axis. */
+  roll?: number;
   wheel: [number, number, number];
   wick: [number, number, number];
 }
 
 export const LIGHTER_MODEL_CONFIGS: Record<string, LighterModelConfig> = {
   brass: {
-    packageName: 'modelBrass', path: 'pkg-model-brass/assets/lighter.glb',
+    path: 'pkg-model-brass/assets/lighter.glb',
     rotation: [0, -Math.PI / 2, 0], wheel: [.22, .82, .55], wick: [.24, .96, .55],
   },
   lighter1: {
-    packageName: 'modelLighter1', path: 'pkg-model-lighter1/assets/lighter.glb',
-    rotation: [0, 0, Math.PI / 2], wheel: [.28, .84, .56], wick: [.18, .94, .56],
+    path: 'pkg-model-lighter1/assets/lighter.glb',
+    // Raw long axis (-0.965, 0.257, 0.06) leans ~15° off the coordinate axis;
+    // roll +15° after the -90° standing turn makes the world axis vertical.
+    // The 263° Y-facing turn squares the astrolabe face to the screen (2° past
+    // face-parallel compensates the camera ray to the lighter's off-center spot).
+    rotation: [0, (263 * Math.PI) / 180, -Math.PI / 2], roll: 0.35, wheel: [.28, .84, .56], wick: [.82, .94, .56],
   },
   lighter2: {
-    packageName: 'modelLighter2', path: 'pkg-model-lighter2/assets/lighter.glb',
-    rotation: [0, 0, 0], wheel: [.72, .84, .58], wick: [.69, .96, .58],
+    path: 'pkg-model-lighter2/assets/lighter.glb',
+    rotation: [0, 0, 0], wheel: [.78, .82, .58], wick: [.70, .82, .58],
   },
   lighter3: {
-    packageName: 'modelLighter3', path: 'pkg-model-lighter3/assets/lighter.glb',
-    rotation: [0, 0, 0], wheel: [.76, .83, .58], wick: [.60, .94, .58],
+    path: 'pkg-model-lighter3/assets/lighter.glb',
+    rotation: [0, 0, 0], wheel: [.80, .80, .58], wick: [.71, .82, .58],
   },
   lighter4: {
-    packageName: 'modelLighter4', path: 'pkg-model-lighter4/assets/lighter.glb',
-    rotation: [-Math.PI / 2, Math.PI / 2, 0], wheel: [.28, .82, .58], wick: [.22, .94, .58],
+    path: 'pkg-model-lighter4/assets/lighter.glb',
+    rotation: [0, 0, Math.PI / 2], wheel: [.28, .82, .58], wick: [.22, .94, .58],
+  },
+  engraved: {
+    path: 'pkg-model-engraved/assets/lighter.glb',
+    rotation: [0, 0, 0], wheel: [.78, .82, .58], wick: [.73, .82, .58],
   },
 };
 
 const templateCache: Record<string, Promise<THREE.Group> | undefined> = {};
-const packageCache: Record<string, Promise<void> | undefined> = {};
 
-/** Load only the selected model package, then clone a prepared shared template. */
+/** The selected package has already been entered by its asset bootstrap page. */
 export async function loadLighterModel(id: string): Promise<THREE.Group> {
   const config = LIGHTER_MODEL_CONFIGS[id];
   if (!config) throw new Error('unknown lighter model: ' + id);
-  await loadModelPackage(config.packageName);
   if (!templateCache[id]) {
     templateCache[id] = loadTemplate(config).catch((error) => {
       delete templateCache[id];
@@ -50,22 +57,6 @@ export async function loadLighterModel(id: string): Promise<THREE.Group> {
   }
   const template = await templateCache[id]!;
   return template.clone(true);
-}
-
-function loadModelPackage(name: string): Promise<void> {
-  if (packageCache[name]) return packageCache[name]!;
-  packageCache[name] = new Promise<void>((resolve, reject) => {
-    const wxRuntime = typeof wx === 'undefined' ? null : wx as any;
-    if (!wxRuntime || typeof wxRuntime.loadSubpackage !== 'function') {
-      resolve();
-      return;
-    }
-    wxRuntime.loadSubpackage({ name: name, success: () => resolve(), fail: (error: any) => reject(error) });
-  }).catch((error) => {
-    delete packageCache[name];
-    throw error;
-  });
-  return packageCache[name]!;
 }
 
 function loadTemplate(config: LighterModelConfig): Promise<THREE.Group> {
@@ -90,6 +81,7 @@ function prepareReplica(rawScene: THREE.Object3D, config: LighterModelConfig): T
   // lighter4's 90° turns order-dependent and can normalize against its thin axis.
   rawScene.rotation.set(config.rotation[0], 0, config.rotation[2]);
   oriented.rotation.y = config.rotation[1];
+  oriented.rotation.z = config.roll || 0;
   oriented.add(rawScene);
   oriented.updateMatrixWorld(true);
   let bounds = new THREE.Box3().setFromObject(oriented);
