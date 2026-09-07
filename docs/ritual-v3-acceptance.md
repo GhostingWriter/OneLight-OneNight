@@ -109,7 +109,7 @@ V3 的目标不是增加玩法，而是把仪式页从“固定 3D 陈列 + HUD�
 
 ## 6. 自动验证
 
-CI 执行：
+GitHub CI 执行：
 
 ```bash
 npm ci
@@ -127,6 +127,8 @@ node scripts/automator-ritual-v3.js
 ```
 
 该脚本不使用固定屏幕坐标，而是通过 `debugHotspots()` 获取真实 3D 投影锚点，按 V3 动作链完成 `OPENING → PICK → STRIKE → LIGHT direct drag → SMOKE hold/release → STUB drag/hold → ARCHIVE`。
+
+**验证边界：** GitHub CI 能验证 TypeScript、Jest 与支持脚本语法；微信 Canvas/GLB/真机触摸最终视觉与手感仍必须在微信开发者工具或真机上验收。PR 在这一步之前保持 Draft，不自动合并 `master`。
 
 ## 7. 本 PR 明确不改
 
