@@ -2,18 +2,37 @@
 .poster { position: relative; width: 100%; height: 100%; }
 .poster-image { width: 100%; height: 100%; transform-origin: center; }
 .poster-fallback { position: absolute; inset: 8%; transform-origin: center; }
-.fallback-pack-lid,.fallback-pack-body { position: absolute; left: 19%; width: 62%; box-sizing: border-box; border: 2rpx solid rgba(106,91,73,.75); background: linear-gradient(145deg,#f5eee0,#cfc3ae); box-shadow: inset 0 0 18rpx rgba(255,255,255,.55),0 18rpx 30rpx rgba(0,0,0,.35); }
-.fallback-pack-lid { top: 5%; height: 30%; transform: skewY(-7deg); }
-.fallback-pack-body { top: 34%; height: 59%; border-radius: 2rpx 2rpx 12rpx 12rpx; }
-.fallback-pack-cigs { position: absolute; z-index: 2; left: 29%; top: 20%; width: 42%; height: 31%; display: flex; align-items: flex-end; justify-content: space-around; }
-.fallback-pack-cigs>view { display: block; width: 17%; height: 100%; border-radius: 12rpx 12rpx 3rpx 3rpx; background: linear-gradient(#fffdf7 0 72%,#c7a558 73% 79%,#eee7d8 80%); box-shadow: 0 4rpx 8rpx rgba(0,0,0,.2); }
 .fallback-lighter-cap { position: absolute; z-index: 2; left: 38%; top: 5%; width: 28%; height: 25%; border: 2rpx solid #897e70; border-radius: 8rpx 8rpx 2rpx 2rpx; background: linear-gradient(100deg,#6d675f,#e1ded4 55%,#70685f); }
 .fallback-lighter-body { position: absolute; left: 24%; top: 24%; width: 52%; height: 69%; border: 2rpx solid rgba(168,184,188,.75); border-radius: 24rpx 24rpx 34rpx 34rpx; background: linear-gradient(110deg,#6e9eb4,#d7e7e8 52%,#56879e); box-shadow: inset 10rpx 0 20rpx rgba(255,255,255,.25),0 20rpx 30rpx rgba(0,0,0,.4); }
-.poster-mark { position: absolute; left: 35.7%; top: 54.2%; width: 30.8%; color: #513a28; text-align: center; }
-.poster-sigil { width: 34rpx; height: 17rpx; margin: 0 auto 6rpx; border: 2rpx solid currentColor; border-bottom: 0; border-radius: 36rpx 36rpx 0 0; }
-.poster-name { font-size: 27rpx; letter-spacing: 6rpx; }
-.poster-caption { margin-top: 4rpx; font-size: 13rpx; letter-spacing: 2rpx; opacity: .72; white-space: nowrap; }
-.poster-mark { z-index: 2; }
-.tone-yehang .poster-mark { color: #d6e0ee; text-shadow: 0 2rpx 8rpx rgba(0,0,0,.65); }
-.tone-yuanshan .poster-mark { color: #5f4c22; }
-.compact .poster-mark { display: none; }
+
+/* Three-stick ritual case --------------------------------------------------
+   High / narrow / thin / sharp. The lid and tray are shallow planes, not the
+   thick rounded blocks that made V2 read as a plastic storage box. */
+.v3-pack { position: absolute; left: 50%; top: 50%; width: 72%; height: 86%; transform-origin: center; transform-style: preserve-3d; }
+.v3-pack-shadow { position: absolute; z-index: 0; left: 13%; right: 7%; bottom: 3%; height: 12%; border-radius: 50%; background: rgba(0,0,0,.46); filter: blur(16rpx); transform: rotate(-5deg); }
+.v3-lid { position: absolute; z-index: 1; left: 16%; top: 4%; width: 62%; height: 28%; transform: skewY(-5deg) perspective(700rpx) rotateX(-10deg); transform-origin: 50% 100%; border: 1rpx solid rgba(255,255,255,.12); border-radius: 5rpx; box-sizing: border-box; background: var(--pack-body); box-shadow: inset 0 1rpx rgba(255,255,255,.15), 0 10rpx 24rpx rgba(0,0,0,.18); }
+.v3-lid::after { content: ''; position: absolute; right: -7%; top: 3%; width: 7%; height: 96%; transform: skewY(29deg); transform-origin: left top; background: var(--pack-side); opacity: .92; }
+.v3-lid-inner { position: absolute; inset: 11% 8% 12%; border-radius: 3rpx; background: var(--pack-tray); opacity: .76; box-shadow: inset 0 0 0 1rpx rgba(255,255,255,.05); }
+.v3-tray { position: absolute; z-index: 3; left: 17%; top: 28%; width: 63%; height: 16%; transform: skewY(-5deg); border-radius: 4rpx; background: linear-gradient(165deg, rgba(255,255,255,.08), transparent 28%), var(--pack-tray); box-shadow: inset 0 5rpx 12rpx rgba(0,0,0,.18), 0 2rpx 0 rgba(255,255,255,.08); }
+.v3-slot { position: absolute; top: 35%; width: 15%; height: 31%; border-radius: 50%; background: rgba(0,0,0,.22); box-shadow: inset 0 2rpx 5rpx rgba(0,0,0,.34), 0 0 0 1rpx rgba(255,255,255,.035); }
+.slot-a { left: 16%; }.slot-b { left: 42.5%; }.slot-c { left: 69%; }
+.v3-cigs { position: absolute; z-index: 4; left: 18%; top: 8%; width: 61%; height: 34%; pointer-events: none; }
+.v3-cig { position: absolute; bottom: 2%; width: 10.5%; height: 90%; filter: drop-shadow(0 6rpx 5rpx rgba(0,0,0,.26)); transform-origin: 50% 100%; }
+.cig-a { left: 16%; transform: rotate(-1deg); }.cig-b { left: 44%; bottom: 5%; transform: rotate(.4deg); }.cig-c { left: 72%; transform: rotate(1deg); }
+.v3-filter { position: absolute; left: 0; right: 0; top: 0; height: 54%; border-radius: 999rpx 999rpx 2rpx 2rpx; background: var(--filter); box-shadow: inset 3rpx 0 5rpx rgba(255,255,255,.10), inset -2rpx 0 4rpx rgba(0,0,0,.16); }
+.v3-band { position: absolute; z-index: 2; left: -2%; right: -2%; top: 52%; height: 5%; background: var(--pack-accent); opacity: .88; box-shadow: 0 0 4rpx rgba(255,255,255,.12); }
+.v3-paper { position: absolute; left: 0; right: 0; top: 56%; bottom: 0; border-radius: 2rpx 2rpx 999rpx 999rpx; background: linear-gradient(90deg,#e8e3d9,#faf7ef 43%,#e8e2d8); box-shadow: inset 2rpx 0 3rpx rgba(255,255,255,.55); }
+.v3-pack-body { position: absolute; z-index: 5; left: 15%; top: 39%; width: 65%; height: 54%; transform: skewY(-5deg); border: 1rpx solid rgba(255,255,255,.10); border-radius: 4rpx 4rpx 7rpx 7rpx; box-sizing: border-box; background: linear-gradient(105deg, rgba(255,255,255,.04), rgba(255,255,255,.11) 48%, rgba(0,0,0,.06)), var(--pack-body); box-shadow: inset 0 1rpx rgba(255,255,255,.12), 0 20rpx 34rpx rgba(0,0,0,.28); }
+.v3-body-side { position: absolute; right: -8%; top: 1%; width: 8%; height: 98%; transform: skewY(27deg); transform-origin: left top; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.09)), var(--pack-side); }
+.v3-body-glint { position: absolute; left: 7%; top: 3%; width: 1rpx; height: 89%; background: linear-gradient(transparent, rgba(255,255,255,.19), transparent); opacity: .55; }
+.v3-mark { z-index: 7; left: 30%; top: 61%; width: 38%; color: var(--pack-mark); transform: rotate(-5deg); }
+.poster-sigil { width: 27rpx; height: 13rpx; margin: 0 auto 8rpx; border: 1rpx solid currentColor; border-bottom: 0; border-radius: 28rpx 28rpx 0 0; opacity: .72; }
+.poster-name { font-size: 25rpx; letter-spacing: 8rpx; white-space: nowrap; }
+.poster-caption { margin-top: 6rpx; font-size: 12rpx; letter-spacing: 2rpx; opacity: .54; white-space: nowrap; }
+
+/* Per-object material tokens. */
+.tone-baiqiao { --pack-body:#d7cebc; --pack-side:#a69a86; --pack-tray:#bdb09b; --pack-accent:#9c8355; --pack-mark:#6e5d47; --filter:#6b4d92; }
+.tone-yehang { --pack-body:#202a3b; --pack-side:#151d2b; --pack-tray:#303a4b; --pack-accent:#7f8eab; --pack-mark:#b9c4d6; --filter:#2c3444; }
+.tone-yuanshan { --pack-body:#243327; --pack-side:#19251d; --pack-tray:#344238; --pack-accent:#8c7950; --pack-mark:#b9a778; --filter:#3a4438; }
+.compact .v3-pack { width: 78%; height: 92%; }
+.compact .v3-mark { display: none; }
