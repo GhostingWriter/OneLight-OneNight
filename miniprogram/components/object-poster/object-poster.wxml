@@ -1,7 +1,7 @@
 <view class="poster poster-{{kind}} tone-{{objectId}} {{compact ? 'compact' : ''}}">
   <!-- V3 cigarette case is rendered as a deterministic object rather than an old photographed pack.
        The same geometry language therefore survives home/locker/device scaling without binary-poster drift. -->
-  <view wx:if="{{kind === 'pack'}}" class="v3-pack" style="transform: scale({{scale}})">
+  <view wx:if="{{kind === 'pack'}}" class="v3-pack" style="transform: translate(-50%,-50%) scale({{scale}})">
     <view class="v3-pack-shadow"></view>
     <view class="v3-lid"><view class="v3-lid-inner"></view></view>
     <view class="v3-tray">
