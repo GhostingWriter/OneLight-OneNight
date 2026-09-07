@@ -1,4 +1,4 @@
-// 仪式导演 V2：只接受语义动作；触摸手势与兜底按钮都在页面层转换为同一协议。
+// 仪式导演 V3：只接受语义动作；触摸手势与视觉分镜都在页面/舞台层转换，不污染领域状态机。
 import { CigState, initialCig, light, inhaleStart, inhaleEnd, tick, flick, stubOut } from '../domain/cigarette';
 import { LighterState, strike as strikeLighter } from '../domain/lighter';
 import { CigSpec, LighterSpec } from '../domain/types';
@@ -70,11 +70,11 @@ export class Director {
     this.phase = phase;
     this.deps.onPhase(phase);
     const hints: Record<StagePhase, string> = {
-      PICK: '碰一下打火机，把它拿到手边',
-      STRIKE: '从火石轮向上快速划过',
-      LIGHT: '把烟头拖近火苗，停一会儿',
-      SMOKE: '短点弹灰 · 按住吸气 · 松开呼出',
-      STUB: '在烟灰缸里捻过半圈',
+      PICK: '轻触拿起',
+      STRIKE: '沿火轮向上划',
+      LIGHT: '把烟头带到火苗边',
+      SMOKE: '按住吸气 · 松开呼出',
+      STUB: '按住，让火熄灭',
       ARCHIVE: '火熄了，今晚留下一个句号',
     };
     this.deps.onHint(hints[phase]);
