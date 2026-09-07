@@ -22,3 +22,5 @@ jobs:
       - run: npm ci --prefix miniprogram
       - run: npx tsc --noEmit
       - run: npm test -- --runInBand
+      - run: node --check scripts/automator-ritual-v3.js
+      - run: python3 -m py_compile scripts/build-ui-posters.py
