@@ -3,18 +3,25 @@ import * as THREE from 'three-platformize';
 
 export function roundedBoxGeometry(w: number, h: number, d: number, r: number, seg = 2): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
-  // 剖面按 bevel 量预收缩：Extrude 的中段会被 bevelSize 向外扩，预收缩后实际 XY 尺寸恰好闭合到名义 w/h
-  //（Z 轴无需收缩：depth = d - 2r 加两端 bevelThickness = r 本已闭合到 d）
-  const bs = r * 0.9;
-  const hw = w / 2 - bs - r, hh = h / 2 - bs - r;
+  // V3 烟盒使用很薄的纸板壁；调用方给出的装饰半径不能大于任一实际尺寸，
+  // 否则 XY 圆角中心会越过自身、Extrude depth 也可能变成负数。统一在几何层钳制，
+  // 让“薄而有一道高光”成立，而不是靠加厚模型来容纳倒角。
+  const safeR = Math.max(0.0001, Math.min(r, w * 0.22, h * 0.22, d * 0.22));
+  // 剖面按 bevel 量预收缩：Extrude 的中段会被 bevelSize 向外扩，预收缩后实际 XY 尺寸恰好闭合到名义 w/h。
+  const bs = safeR * 0.9;
+  const hw = w / 2 - bs - safeR, hh = h / 2 - bs - safeR;
   // aClockwise 显式传 false：本仓库 @types/three 该参数无默认值（three 运行时默认即 false）
-  shape.absarc(hw, hh, r, 0, Math.PI / 2, false);
-  shape.absarc(-hw, hh, r, Math.PI / 2, Math.PI, false);
-  shape.absarc(-hw, -hh, r, Math.PI, Math.PI * 1.5, false);
-  shape.absarc(hw, -hh, r, Math.PI * 1.5, Math.PI * 2, false);
+  shape.absarc(hw, hh, safeR, 0, Math.PI / 2, false);
+  shape.absarc(-hw, hh, safeR, Math.PI / 2, Math.PI, false);
+  shape.absarc(-hw, -hh, safeR, Math.PI, Math.PI * 1.5, false);
+  shape.absarc(hw, -hh, safeR, Math.PI * 1.5, Math.PI * 2, false);
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: bs,
-    bevelSegments: seg, curveSegments: seg * 4,
+    depth: Math.max(0.0001, d - 2 * safeR),
+    bevelEnabled: true,
+    bevelThickness: safeR,
+    bevelSize: bs,
+    bevelSegments: seg,
+    curveSegments: seg * 4,
   });
   geo.center();
   return geo;
