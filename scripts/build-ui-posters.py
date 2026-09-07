@@ -1,23 +1,22 @@
-"""Build device-stable cabinet posters from preserved source PNGs.
+"""Build device-stable cabinet posters.
 
-Lighter orientation and framing are baked into square PNGs so Mini Program
-clients only need ordinary aspectFit rendering. Cigarette skins are warped onto
-the photographed pack face instead of floating as rectangular CSS overlays.
+V3 keeps lighter orientation baked into square PNGs and replaces the old
+photographed cigarette-pack source with a deterministic three-stick ritual-case
+render. The pack generator deliberately mirrors PackStage's design language:
+thin shell, shallow fitted tray, exactly three slots and restrained branding.
 """
 
 from pathlib import Path
+import math
 
-import cv2
-import numpy as np
-from PIL import Image, ImageDraw
-
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs" / "assets" / "model-posters"
 OUTPUT = ROOT / "miniprogram" / "assets" / "ui"
-PACK_SOURCE = ROOT / "docs" / "assets" / "pack-source" / "pack-open.png"
 POSTER_SIZE = 384
 LIGHTER_LONG_EDGE = 292
+PACK_SCALE = 4
 
 LIGHTERS = {
     "lighter-brass": 0,
@@ -26,6 +25,12 @@ LIGHTERS = {
     "lighter3": 0,
     "lighter4": 0,
     "lighter-engraved": 0,
+}
+
+PACK_THEMES = {
+    "baiqiao": {"body": (215, 206, 188), "side": (166, 154, 134), "tray": (187, 176, 157), "filter": (107, 77, 146), "mark": (112, 94, 67)},
+    "yehang": {"body": (32, 42, 59), "side": (21, 29, 43), "tray": (48, 58, 75), "filter": (44, 52, 68), "mark": (185, 196, 214)},
+    "yuanshan": {"body": (36, 51, 39), "side": (25, 37, 29), "tray": (52, 66, 56), "filter": (58, 68, 56), "mark": (185, 167, 120)},
 }
 
 
@@ -43,7 +48,6 @@ def build_lighter(name: str, css_rotation: float) -> None:
     if not bounds:
         raise RuntimeError(f"empty lighter poster: {name}")
     visible = source.crop(bounds)
-    # Pillow positive angles are counter-clockwise; CSS positive angles are clockwise.
     visible = visible.rotate(-css_rotation, expand=True, resample=resample_bicubic())
     visible_bounds = visible.getchannel("A").getbbox()
     if visible_bounds:
@@ -58,93 +62,126 @@ def build_lighter(name: str, css_rotation: float) -> None:
     canvas.save(OUTPUT / f"{name}.png", optimize=True, compress_level=9)
 
 
-def pack_texture(kind: str, size=(260, 270)) -> Image.Image:
-    # The box shell itself carries the theme colour now, so the face texture is
-    # an etched motif with no background fill — a filled quad reads as a loose
-    # sticker that never quite matches the pack edges.
+def mix(a, b, t):
+    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def polygon_gradient(size, points, top, bottom, alpha=255):
+    """Return an RGBA layer containing a vertical gradient clipped to polygon."""
     w, h = size
-    image = Image.new("RGBA", size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image, "RGBA")
-    if kind == "yehang":
-        for x in range(-h, w + h, 24):
-            draw.line((x, 0, x - h // 2, h), fill=(190, 208, 232, 46), width=2)
-        draw.ellipse((w * .69, h * .16, w * .74, h * .21), fill=(228, 236, 246, 210))
-        draw.line((w * .18, h * .72, w * .82, h * .72), fill=(196, 212, 234, 66), width=2)
-        return image
-    if kind == "yuanshan":
-        draw.polygon(((0, h), (w * .42, h * .32), (w * .70, h),), fill=(158, 168, 146, 74))
-        draw.polygon(((w * .24, h), (w * .72, h * .22), (w, h),), fill=(178, 186, 162, 62))
-        draw.line((w * .12, h * .74, w * .88, h * .74), fill=(190, 196, 174, 78), width=2)
-        return image
-    return image
+    mask = Image.new("L", size, 0)
+    ImageDraw.Draw(mask).polygon(points, fill=alpha)
+    grad = Image.new("RGBA", size)
+    px = grad.load()
+    ys = [p[1] for p in points]
+    y0, y1 = min(ys), max(ys)
+    span = max(1, y1 - y0)
+    draw = ImageDraw.Draw(grad)
+    for y in range(max(0, y0), min(h, y1 + 1)):
+        t = max(0.0, min(1.0, (y - y0) / span))
+        c = mix(top, bottom, t)
+        draw.line((0, y, w, y), fill=(*c, 255))
+    grad.putalpha(mask)
+    return grad
 
 
-# 夜航/远山 differentiation: the photographed pack shell is tinted per theme and
-# the three standing filter tips are recoloured to match each blend's filter.
-PACK_THEMES = {
-    "yehang": {"box": (46, 60, 86), "tip": (172, 186, 212)},    # 深夜蓝盒 + 钢蓝烟嘴
-    "yuanshan": {"box": (64, 74, 58), "tip": (190, 200, 172)},  # 苔绿盒 + 灰绿烟嘴
-}
-
-# Bounding boxes of the three standing cigarettes in pack-open.png (480x499),
-# x0/y0/x1/y1 plus the gold band rows, which stay untouched.
-CIG_TIP_BOXES = (
-    (201, 110, 237, 206, 180, 191),
-    (270, 96, 305, 194, 163, 174),
-    (321, 98, 356, 186, 160, 171),
-)
-
-
-def multiply_region(img: Image.Image, color, tips) -> Image.Image:
-    """Multiply the shell by `color`; recolour the filter tips to `tips`."""
-    arr = np.asarray(img).astype(np.float32)
-    arr[..., :3] *= np.asarray(color, np.float32) / 255.0
-    tip_factor = np.asarray(tips, np.float32) / 255.0
-    h, w = arr.shape[:2]
-    for x0, y0, x1, y1, band0, band1 in CIG_TIP_BOXES:
-        mask = np.zeros((h, w), np.float32)
-        mask[y0:y1, x0:x1] = 1.0
-        mask[max(0, band0 - 1):band1 + 1, x0:x1] = 0.0  # keep the gold band
-        for i in range(2):  # feather the rect rim so no seam shows
-            v = (i + 1) / 3.0
-            mask[y0 + i, x0:x1] *= v
-            mask[y1 - 1 - i, x0:x1] *= v
-            mask[y0:y1, x0 + i] *= v
-            mask[y0:y1, x1 - 1 - i] *= v
-        m = mask[..., None]
-        arr[..., :3] = arr[..., :3] * (1.0 - m) + arr[..., :3] * tip_factor * m
-    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
+def cigarette_strip(scale, filter_color, angle=0):
+    w, h = 54 * scale, 360 * scale
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    r = 18 * scale
+    paper_top = 216 * scale
+    band_top = 202 * scale
+    # shadow edge first
+    d.rounded_rectangle((8 * scale, 8 * scale, 46 * scale, h - 6 * scale), radius=r, fill=(0, 0, 0, 42))
+    d.rounded_rectangle((5 * scale, 5 * scale, 43 * scale, paper_top), radius=r, fill=(*filter_color, 255))
+    d.rectangle((5 * scale, band_top, 43 * scale, paper_top + 10 * scale), fill=(154, 130, 82, 255))
+    d.rounded_rectangle((5 * scale, paper_top, 43 * scale, h - 10 * scale), radius=r, fill=(241, 237, 227, 255))
+    d.line((12 * scale, paper_top + 28 * scale, 12 * scale, h - 34 * scale), fill=(255, 255, 255, 80), width=max(1, 2 * scale))
+    if angle:
+        im = im.rotate(angle, expand=True, resample=resample_bicubic())
+    return im
 
 
-def warp_to_pack(texture: Image.Image, output_size) -> Image.Image:
-    tw, th = texture.size
-    source = np.float32(((0, 0), (tw - 1, 0), (tw - 1, th - 1), (0, th - 1)))
-    # Pack front face corners in pack-open.png, clockwise from upper-left.
-    # Stay a few pixels inside the physical front panel.  The right/lower
-    # outline is strongly slanted, so using the image's outer alpha bounds here
-    # makes the skin look like a loose quadrilateral on device.
-    target = np.float32(((151, 220), (393, 205), (376, 405), (180, 463)))
-    matrix = cv2.getPerspectiveTransform(source, target)
-    warped = cv2.warpPerspective(
-        np.array(texture), matrix, output_size,
-        flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT,
-        borderValue=(0, 0, 0, 0),
-    )
-    return Image.fromarray(warped, "RGBA")
+def draw_emblem(draw, kind, cx, cy, color, s):
+    width = max(1, 4 * s)
+    if kind == "baiqiao":
+        box = (cx - 34 * s, cy - 2 * s, cx + 34 * s, cy + 42 * s)
+        draw.arc(box, 180, 360, fill=(*color, 185), width=width)
+        draw.line((cx - 38 * s, cy + 20 * s, cx + 38 * s, cy + 20 * s), fill=(*color, 165), width=max(1, 2 * s))
+    elif kind == "yehang":
+        pts = []
+        for i in range(10):
+            a = -math.pi / 2 + i * math.pi / 5
+            r = (27 if i % 2 == 0 else 11) * s
+            pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+        draw.line(pts + [pts[0]], fill=(*color, 185), width=width, joint="curve")
+    else:
+        draw.line((cx - 36 * s, cy + 24 * s, cx, cy - 28 * s, cx + 36 * s, cy + 24 * s), fill=(*color, 185), width=width, joint="curve")
 
 
 def build_pack(kind: str) -> None:
-    base = Image.open(PACK_SOURCE).convert("RGBA")
-    if kind != "baiqiao":
-        theme = PACK_THEMES[kind]
-        base = multiply_region(base, theme["box"], theme["tip"])
-        base = Image.alpha_composite(base, warp_to_pack(pack_texture(kind), base.size))
-    target_h = POSTER_SIZE
-    target_w = round(base.width * target_h / base.height)
-    base = base.resize((target_w, target_h), resample_lanczos())
-    canvas = Image.new("RGBA", (POSTER_SIZE, POSTER_SIZE), (0, 0, 0, 0))
-    canvas.alpha_composite(base, ((POSTER_SIZE - target_w) // 2, 0))
-    canvas.save(OUTPUT / f"pack-{kind}.png", optimize=True, compress_level=9)
+    s = PACK_SCALE
+    size = POSTER_SIZE * s
+    theme = PACK_THEMES[kind]
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+
+    # Soft contact shadow; the transparent poster remains usable on every page background.
+    shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.ellipse((330 * s, 300 * s, 1240 * s, 1450 * s), fill=(0, 0, 0, 95))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(54 * s))
+    canvas.alpha_composite(shadow)
+
+    # Back/open lid: thin shell with a muted inner face.
+    lid_outer = [(370 * s, 565 * s), (1115 * s, 510 * s), (1045 * s, 245 * s), (350 * s, 330 * s)]
+    lid_side = [(1115 * s, 510 * s), (1160 * s, 535 * s), (1092 * s, 266 * s), (1045 * s, 245 * s)]
+    canvas.alpha_composite(polygon_gradient((size, size), lid_outer, mix(theme["body"], (255, 255, 255), .08), mix(theme["body"], (0, 0, 0), .12)))
+    ImageDraw.Draw(canvas).polygon(lid_side, fill=(*theme["side"], 255))
+    inner = [(405 * s, 540 * s), (1078 * s, 492 * s), (1017 * s, 292 * s), (390 * s, 366 * s)]
+    ImageDraw.Draw(canvas).polygon(inner, fill=(*theme["tray"], 235))
+
+    # Main case body: tall/slim, small side plane, hairline bevel highlights.
+    body_front = [(410 * s, 575 * s), (1118 * s, 520 * s), (1066 * s, 1290 * s), (455 * s, 1380 * s)]
+    body_side = [(1118 * s, 520 * s), (1170 * s, 551 * s), (1125 * s, 1240 * s), (1066 * s, 1290 * s)]
+    canvas.alpha_composite(polygon_gradient((size, size), body_front, mix(theme["body"], (255, 255, 255), .11), mix(theme["body"], (0, 0, 0), .08)))
+    ImageDraw.Draw(canvas).polygon(body_side, fill=(*theme["side"], 255))
+
+    # Shallow fitted tray, intentionally visible at the mouth instead of a solid filler block.
+    tray = [(432 * s, 562 * s), (1095 * s, 510 * s), (1037 * s, 676 * s), (470 * s, 729 * s)]
+    ImageDraw.Draw(canvas).polygon(tray, fill=(*theme["tray"], 255))
+    td = ImageDraw.Draw(canvas, "RGBA")
+    slot_centers = [(610, 605), (770, 590), (930, 575)]
+    for cx, cy in slot_centers:
+        td.ellipse(((cx - 44) * s, (cy - 18) * s, (cx + 44) * s, (cy + 22) * s), fill=(0, 0, 0, 52), outline=(*theme["mark"], 52), width=max(1, 2 * s))
+
+    # Exactly three cigarettes. Their tiny alignment differences read as hand-assembled, not “remaining stock”.
+    cigarette_positions = [(590, 320, -2), (747, 274, 1), (904, 312, 2)]
+    for x, y, angle in cigarette_positions:
+        cig = cigarette_strip(s, theme["filter"], angle)
+        canvas.alpha_composite(cig, (x * s - cig.width // 2, y * s))
+
+    # Repaint tray lip over cigarette bases so they feel seated in dedicated sockets.
+    lip = [(430 * s, 674 * s), (1040 * s, 626 * s), (1037 * s, 677 * s), (470 * s, 730 * s)]
+    td.polygon(lip, fill=(*mix(theme["tray"], (0, 0, 0), .08), 242))
+    td.line(body_front + [body_front[0]], fill=(255, 255, 255, 44), width=max(1, 2 * s), joint="curve")
+
+    # Quiet face mark only; page-level object-poster owns the readable name.
+    draw_emblem(td, kind, 755 * s, 930 * s, theme["mark"], s)
+    td.line((676 * s, 1018 * s, 836 * s, 998 * s), fill=(*theme["mark"], 80), width=max(1, 2 * s))
+
+    # Crop to visible bounds, then fit into the square with generous negative space.
+    bbox = canvas.getchannel("A").getbbox()
+    if not bbox:
+        raise RuntimeError(f"empty generated pack: {kind}")
+    visible = canvas.crop(bbox)
+    target = int(344 * s)
+    ratio = min(target / visible.width, target / visible.height)
+    visible = visible.resize((round(visible.width * ratio), round(visible.height * ratio)), resample_lanczos())
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.alpha_composite(visible, ((size - visible.width) // 2, (size - visible.height) // 2 - 8 * s))
+    out = out.resize((POSTER_SIZE, POSTER_SIZE), resample_lanczos())
+    out.save(OUTPUT / f"pack-{kind}.png", optimize=True, compress_level=9)
 
 
 def main() -> None:
@@ -153,7 +190,7 @@ def main() -> None:
         build_lighter(name, rotation)
     for kind in ("baiqiao", "yehang", "yuanshan"):
         build_pack(kind)
-    print("built", len(LIGHTERS), "lighter posters and 3 pack posters in", OUTPUT)
+    print("built", len(LIGHTERS), "lighter posters and 3 V3 pack posters in", OUTPUT)
 
 
 if __name__ == "__main__":
