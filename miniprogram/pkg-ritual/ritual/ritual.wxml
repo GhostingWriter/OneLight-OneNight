@@ -5,33 +5,23 @@
   <view class="ritual-top" style="top: {{statusBarH + 8}}px">
     <view class="exit" catchtap="requestExit">×</view>
     <view class="ritual-title">
-      <view class="scene">深夜车内 · {{metaText}}</view>
+      <view class="scene">{{metaText}}</view>
       <view class="phase serif">{{phaseLabel}}</view>
     </view>
     <view class="top-spacer"></view>
   </view>
 
-  <view wx:if="{{showHotspot}}" class="hotspot phase-{{phase}}" style="left: {{hotspotX - hotspotSize / 2}}px; top: {{hotspotY - hotspotSize / 2}}px; width: {{hotspotSize}}px; height: {{hotspotSize}}px">
-    <view class="hotspot-pulse"></view><view class="hotspot-core"></view>
-  </view>
-
-  <view wx:if="{{smoking}}" class="smoke-status">
-    <view class="status-row"><text>{{puffs}} 口</text><text>烟灰 {{ashPct}}%</text><text>燃烧 {{burnPct}}%</text></view>
-    <view class="burn-track"><view class="burn-fill" style="width: {{burnPct}}%"></view></view>
-  </view>
-
-  <view wx:if="{{!summary}}" class="guide-wrap {{guideOpen ? 'open' : 'closed'}}">
-    <view class="guide v2-veil">
-      <view class="guide-head" bindtap="toggleGuide">
-        <view><view class="guide-eyebrow">{{guideEyebrow}}</view><view class="guide-copy">{{hint}}</view></view>
-        <view class="guide-chevron">{{guideOpen ? '⌄' : '⌃'}}</view>
-      </view>
-      <view wx:if="{{guideOpen}}" class="guide-actions">
-        <button class="fallback-main" bindtouchstart="onFallbackStart" bindtouchend="onFallbackEnd" bindtouchcancel="onFallbackEnd" bindtap="onFallbackTap">{{primaryLabel}}</button>
-        <view wx:if="{{phase === 'SMOKE'}}" class="more-toggle" bindtap="toggleMore">{{moreOpen ? '收起动作' : '更多动作'}}</view>
-        <view wx:if="{{phase === 'SMOKE' && moreOpen}}" class="more-actions">
-          <view class="more-action" bindtap="fallbackFlick">弹灰</view><view class="more-action" bindtap="fallbackRing">吐烟圈</view><view class="more-action" bindtap="fallbackStub">掐灭</view>
-        </view>
+  <!-- V3: the 3D object itself is the interaction cue. Hotspot rings and
+       simulator-style burn/ash HUD stay out of the main ritual path. -->
+  <view wx:if="{{!summary}}" class="ritual-guide">
+    <view class="hint-line">{{hint}}</view>
+    <view class="help-toggle" bindtap="toggleGuide">{{guideOpen ? '操作帮助' : '收起帮助'}}</view>
+    <view wx:if="{{!guideOpen}}" class="help-sheet v2-veil">
+      <view class="help-eyebrow">{{guideEyebrow}}</view>
+      <button class="fallback-main" bindtouchstart="onFallbackStart" bindtouchend="onFallbackEnd" bindtouchcancel="onFallbackEnd" bindtap="onFallbackTap">{{primaryLabel}}</button>
+      <view wx:if="{{phase === 'SMOKE'}}" class="more-toggle" bindtap="toggleMore">{{moreOpen ? '收起次要动作' : '次要动作'}}</view>
+      <view wx:if="{{phase === 'SMOKE' && moreOpen}}" class="more-actions">
+        <view class="more-action" bindtap="fallbackFlick">弹灰</view><view class="more-action" bindtap="fallbackRing">呼出</view><view class="more-action" bindtap="fallbackStub">结束今晚</view>
       </view>
     </view>
   </view>
