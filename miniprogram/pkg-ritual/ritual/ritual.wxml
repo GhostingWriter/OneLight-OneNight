@@ -22,7 +22,7 @@
   </view>
 
   <view wx:if="{{helpOpen && !summary}}" class="help-mask" catchtap="toggleHelp">
-    <view class="help-card" catchtap="noop">
+    <view class="help-card">
       <view class="help-eyebrow">{{visualNo}} · {{visualName}}</view>
       <view class="help-title serif">{{hint}}</view>
       <view class="help-copy">直接在画面里的物件上操作。只有需要时，才使用下面的兜底动作。</view>
