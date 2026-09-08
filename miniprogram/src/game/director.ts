@@ -74,7 +74,7 @@ export class Director {
       STRIKE: '从火石轮向上快速划过',
       LIGHT: '把烟头拖近火苗，停一会儿',
       SMOKE: '短点弹灰 · 按住吸气 · 松开呼出',
-      STUB: '在烟灰缸里捻过半圈',
+      STUB: '把烟放进烟灰缸，按住熄灭',
       ARCHIVE: '火熄了，今晚留下一个句号',
     };
     this.deps.onHint(hints[phase]);
@@ -96,7 +96,9 @@ export class Director {
       if (action.type === 'lightStart') return { accepted: true };
       if (action.type !== 'lightCommit') return { accepted: false };
       this.cig = light(this.cig);
-      this.inhaling = true;
+      // Lighting is not an inhale. Keeping this false prevents the just-lit
+      // cigarette from getting stuck in an artificial held-breath state.
+      this.inhaling = false;
       this.lighterLit = false;
       this.startTs = Date.now();
       this.enter('SMOKE');
