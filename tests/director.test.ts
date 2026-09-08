@@ -68,16 +68,19 @@ describe('语义动作协议', () => {
 });
 
 describe('SMOKE / STUB / ARCHIVE', () => {
-  test('lightCommit 点燃并进入 SMOKE，松开后可再次吸气', () => {
+  test('lightCommit 点燃后保持 burning idle，用户再按住才吸气', () => {
     const director = new Director(makeDeps().deps);
     toSmoke(director);
     expect(director.phase).toBe('SMOKE');
     expect(director.cig.phase).toBe('burning');
-    expect(director.inhaling).toBe(true);
-    director.onAction({ type: 'inhaleEnd' });
+    expect(director.inhaling).toBe(false);
     director.onAction({ type: 'inhaleStart' });
+    expect(director.inhaling).toBe(true);
     expect(director.cig.puffs).toBe(1);
     expect(director.cig.phase).toBe('inhaling');
+    director.onAction({ type: 'inhaleEnd' });
+    expect(director.inhaling).toBe(false);
+    expect(director.cig.phase).toBe('burning');
   });
 
   test('flickAsh 通过动作结果返回掉落数量', () => {
