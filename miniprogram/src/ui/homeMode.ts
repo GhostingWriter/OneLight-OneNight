@@ -12,7 +12,11 @@ export interface HomePresentation {
 }
 
 export function deriveHomeMode(save: SaveData, unlimited = false): HomePresentation {
-  if (!unlimited && save.quota.dayUsed) {
+  // 真机评审模式必须允许连续进入仪式，不受当天额度、库存或打火机磨损阻断。
+  if (unlimited) {
+    return { mode: 'ready', action: 'start', label: '开始今晚', copy: '烟和火都在。慢一点。', canStart: true };
+  }
+  if (save.quota.dayUsed) {
     return { mode: 'quota-used', action: 'ashtray', label: '查看今晚烟蒂', copy: '今晚已经点过火了。余烬还在。', canStart: false };
   }
   const cigId = save.inventory.activeCigId;
