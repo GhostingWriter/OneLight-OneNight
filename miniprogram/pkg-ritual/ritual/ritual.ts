@@ -10,14 +10,15 @@ import { cigById, lighterById, SCENES } from '../../src/domain/catalog';
 import { newLighter } from '../../src/domain/lighter';
 import { disposeSharedSpriteTexture } from '../../src/render/particleCore';
 import { modelBootstrapRoute } from '../../src/ui/lighterPresentation';
+import { RITUAL_V3_BACKGROUND_DATA_URI } from '../../src/ui/ritualV3Background';
 
-const PHASE_UI: Record<StagePhase, { no: string; name: string; caption: string; hint: string; target: RitualHotspotId | '' }> = {
-  PICK: { no: '02', name: 'PICK', caption: '拿起 · 开始', hint: '轻触拿起', target: 'lighter' },
-  STRIKE: { no: '03', name: 'STRIKE', caption: '火轮 · 划动', hint: '沿火轮上划', target: 'wheel' },
-  LIGHT: { no: '04', name: 'LIGHT', caption: '靠近 · 点燃', hint: '拖近火苗', target: 'cigarette' },
-  SMOKE: { no: '05', name: 'SMOKE', caption: '呼吸 · 片刻', hint: '按住 · 松开', target: 'cigarette' },
-  STUB: { no: '06', name: 'STUB', caption: '放下 · 结束', hint: '按住熄灭', target: 'ashtray' },
-  ARCHIVE: { no: '06', name: 'STUB', caption: '放下 · 结束', hint: '', target: '' },
+const PHASE_UI: Record<StagePhase, { hint: string; target: RitualHotspotId | '' }> = {
+  PICK: { hint: '轻触拿起', target: 'lighter' },
+  STRIKE: { hint: '沿火轮上划', target: 'wheel' },
+  LIGHT: { hint: '拖近火苗', target: 'cigarette' },
+  SMOKE: { hint: '按住 · 松开', target: 'cigarette' },
+  STUB: { hint: '按住熄灭', target: 'ashtray' },
+  ARCHIVE: { hint: '', target: '' },
 };
 
 const coord = (a: any, b: any) => (a === undefined || a === null ? b : a);
@@ -36,12 +37,15 @@ type InteractionMode = 'NONE' | 'PICK' | 'STRIKE' | 'LIGHT_DRAG' | 'SMOKE_PENDIN
 Page({
   data: {
     statusBarH: 20,
+    backgroundSrc: RITUAL_V3_BACKGROUND_DATA_URI,
     opening: true,
     openingCopy: SCENES[0].openingCopy,
     phase: 'PICK' as StagePhase,
-    visualNo: '01', visualName: 'OPENING', visualCaption: '夜色 · 雨声 · 独处',
-    hint: '', helpOpen: false,
-    summary: null as any, exitConfirm: false,
+    hint: '', showHint: false,
+    showEndHint: false,
+    helpOpen: false,
+    summary: null as any,
+    exitConfirm: false,
   },
 
   engine: null as Engine | null,
@@ -70,6 +74,8 @@ Page({
   lightTimer: null as any,
   stubTimer: null as any,
   smokePoseTimer: null as any,
+  hintTimer: null as any,
+  endHintTimer: null as any,
 
   onLoad(query: any) {
     const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
@@ -121,7 +127,7 @@ Page({
     const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     const viewportW = win.windowWidth, viewportH = win.windowHeight;
     const engine = new Engine(canvas, viewportW, viewportH);
-    engine.setupQualityPipeline(1.02);
+    engine.setupQualityPipeline(1.00);
     const tier = engine.pickFullscreenQuality();
     engine.applyBufferScale(tier.dpr, tier.ssaa);
     const stage = await RitualStage.create(engine.scene, engine.camera, cigSpec, lighterSpec);
@@ -147,7 +153,7 @@ Page({
       stage.updateCamera(dt, t, director.inhaling);
       if (director.lighterLit) stage.fx.emitFlame(stage.lighter.wickWorld(), dt);
       if (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') stage.fx.emitSideStream(stage.cig.smokeTipWorld(), dt);
-      const glow = (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') ? (director.inhaling ? 1.35 : .52) : 0;
+      const glow = (director.cig.phase === 'burning' || director.cig.phase === 'inhaling') ? (director.inhaling ? 1.15 : .40) : 0;
       stage.update(dt, t, glow, director.lighterLit);
     }, () => {
       engine.applyBufferScale(tier.dpr, 1);
@@ -155,13 +161,12 @@ Page({
       stage.fx.setSizeFactor(viewportH * .5);
     });
 
-    // The first approved frame is a real shot, not a gameplay phase.
     this.openingTimer = setTimeout(() => {
       if (this.destroyed || !this.stage || !this.director) return;
       this.setData({ opening: false });
       this.stage.setPhasePose(this.director.phase);
       this.applyPhaseUi(this.director.phase);
-    }, 1050);
+    }, 1150);
   },
 
   onPhase(phase: StagePhase, stage: RitualStage, lighterSpec: any) {
@@ -176,14 +181,19 @@ Page({
       return;
     }
 
+    clearTimeout(this.endHintTimer);
+    if (phase !== 'SMOKE') this.setData({ showEndHint: false });
+
     if (phase === 'SMOKE') {
       if (!this.consumePromise) this.consumePromise = this.consumeOnLight();
       this.applyPhaseUi(phase);
-      // Hold LIGHT_CONTACT briefly so the flame visually hands the scene to the ember.
       clearTimeout(this.smokePoseTimer);
       this.smokePoseTimer = setTimeout(() => {
         if (!this.destroyed && this.director && this.director.phase === 'SMOKE') stage.setPhasePose('SMOKE');
-      }, 240);
+      }, 260);
+      this.endHintTimer = setTimeout(() => {
+        if (!this.destroyed && this.director && this.director.phase === 'SMOKE') this.setData({ showEndHint: true });
+      }, 3200);
       return;
     }
 
@@ -193,14 +203,15 @@ Page({
 
   applyPhaseUi(phase: StagePhase) {
     const ui = PHASE_UI[phase];
-    this.setData({
-      phase,
-      visualNo: ui.no,
-      visualName: ui.name,
-      visualCaption: ui.caption,
-      hint: ui.hint,
-      helpOpen: false,
-    });
+    this.setData({ phase, helpOpen: false });
+    if (ui.hint) this.showTransientHint(ui.hint, phase === 'SMOKE' ? 2100 : 1850);
+    else this.setData({ showHint: false });
+  },
+
+  showTransientHint(text: string, ms = 1800) {
+    clearTimeout(this.hintTimer);
+    this.setData({ hint: text, showHint: true });
+    this.hintTimer = setTimeout(() => { if (!this.destroyed) this.setData({ showHint: false }); }, ms);
   },
 
   dispatch(action: RitualAction) {
@@ -247,11 +258,12 @@ Page({
       this.interactionMode = 'SMOKE_PENDING';
       this.holdTimer = setTimeout(() => {
         if (!this.touchActive || this.interactionMode !== 'SMOKE_PENDING' || !this.samples.length) return;
-        if (distance(this.samples[0], this.samples[this.samples.length - 1]) > 18) return;
+        if (distance(this.samples[0], this.samples[this.samples.length - 1]) > 16) return;
         this.interactionMode = 'INHALE';
+        this.setData({ showEndHint: false });
         sfx.inhale();
         this.dispatch({ type: 'inhaleStart' });
-      }, 250);
+      }, 260);
     } else if (this.touchPhase === 'STUB' && this.touchTarget) {
       this.interactionMode = 'STUB_HOLD';
       this.stubTimer = setTimeout(() => this.commitStubHold(), 560);
@@ -267,7 +279,8 @@ Page({
     const dist = Math.sqrt(dx * dx + dy * dy);
 
     if (this.interactionMode === 'STRIKE' && !this.strikeTriggered) {
-      if (dy < -42 && Date.now() - first.t < 650) {
+      this.stage.lighter.setStrikeDrag(dy);
+      if (dy < -44 && Date.now() - first.t < 700) {
         this.strikeTriggered = true;
         this.performStrike();
       }
@@ -275,9 +288,12 @@ Page({
     }
 
     if (this.interactionMode === 'LIGHT_DRAG') {
-      this.stage.updateCigDrag(p.x, p.y, this.viewportW, this.viewportH, .72);
-      const wick = this.refreshHotspots().find((item) => item.id === 'wick') || null;
-      const near = pointInHotspot(wick, p.x, p.y, 1.75);
+      this.stage.updateCigDrag(p.x, p.y, this.viewportW, this.viewportH, .70);
+      const spots = this.refreshHotspots();
+      const wick = spots.find((item) => item.id === 'wick') || null;
+      const ember = spots.find((item) => item.id === 'ember') || null;
+      // Magnetism follows the actual 3D ember, not merely the finger position.
+      const near = !!(wick && ember && pointInHotspot(wick, ember.x, ember.y, 1.12));
       if (near && !this.lightContact) {
         this.lightContact = true;
         this.stage.setLightContact(true);
@@ -295,17 +311,18 @@ Page({
       return;
     }
 
-    if (this.interactionMode === 'SMOKE_PENDING' && dist > 18) {
+    if (this.interactionMode === 'SMOKE_PENDING' && dist > 42) {
       clearTimeout(this.holdTimer);
-      if (dy > 18 && Math.abs(dy) > Math.abs(dx) * .65) {
+      if (dy > 42 && Math.abs(dy) > Math.abs(dx) * 1.15) {
         this.interactionMode = 'END_DRAG';
+        this.setData({ showEndHint: false });
         this.stage.beginCigDrag(first.x, first.y);
       }
     }
 
     if (this.interactionMode === 'END_DRAG') {
-      this.stage.updateCigDrag(p.x, p.y, this.viewportW, this.viewportH, .64);
-      this.stage.setStubReveal(Math.max(0, Math.min(1, (dy - 18) / 125)));
+      this.stage.updateCigDrag(p.x, p.y, this.viewportW, this.viewportH, .38);
+      this.stage.setStubReveal(Math.max(0, Math.min(1, (dy - 42) / 135)));
     }
   },
 
@@ -324,28 +341,35 @@ Page({
 
     if (mode === 'PICK' && this.director.phase === 'PICK' && (dist < 28 || dy < -34)) {
       this.dispatch({ type: 'pickLighter' });
-    } else if (mode === 'STRIKE' && this.director.phase === 'STRIKE' && !this.strikeTriggered && dy < -42 && Date.now() - first.t < 700) {
-      this.performStrike();
+    } else if (mode === 'STRIKE') {
+      this.stage.lighter.setStrikeDrag(0);
+      if (this.director.phase === 'STRIKE' && !this.strikeTriggered && dy < -44 && Date.now() - first.t < 760) this.performStrike();
     } else if (mode === 'LIGHT_DRAG') {
       this.stage.endCigDrag();
       if (this.director.phase === 'LIGHT') {
         this.lightContact = false;
         this.stage.setLightContact(false);
+        this.showTransientHint('拖烟头靠近火苗', 1400);
       }
     } else if (mode === 'INHALE') {
       this.dispatch({ type: 'inhaleEnd' });
       sfx.exhaleSoft();
-      this.stage.fx.emitExhale(this.stage.exhaleOrigin, RitualStage.swipeToDir(0, -1), this.cigSpec, .72);
+      this.stage.fx.emitExhale(this.stage.exhaleOrigin, RitualStage.swipeToDir(0, -1), this.cigSpec, .68);
+      clearTimeout(this.endHintTimer);
+      this.endHintTimer = setTimeout(() => {
+        if (!this.destroyed && this.director && this.director.phase === 'SMOKE') this.setData({ showEndHint: true });
+      }, 900);
     } else if (mode === 'SMOKE_PENDING' && this.director.phase === 'SMOKE' && dist < 18) {
       this.performFlick();
     } else if (mode === 'END_DRAG' && this.director.phase === 'SMOKE') {
       this.stage.endCigDrag();
       const tray = this.refreshHotspots().find((item) => item.id === 'ashtray') || null;
-      const inTray = pointInHotspot(tray, last.x, last.y, 1.25);
-      if (dy > 92 || inTray) this.dispatch({ type: 'beginStub' });
+      const inTray = pointInHotspot(tray, last.x, last.y, 1.20);
+      if (dy > 115 || inTray) this.dispatch({ type: 'beginStub' });
       else {
         this.stage.setStubReveal(0);
         this.stage.setPhasePose('SMOKE');
+        this.setData({ showEndHint: true });
       }
     }
 
@@ -385,6 +409,7 @@ Page({
   },
 
   toggleHelp() { this.setData({ helpOpen: !this.data.helpOpen }); },
+  noop() {},
   onFallbackTap() {
     if (!this.director) return;
     if (this.director.phase === 'PICK') this.dispatch({ type: 'pickLighter' });
@@ -397,12 +422,15 @@ Page({
         if (!this.director || this.director.phase !== 'SMOKE' || !this.stage) return;
         this.dispatch({ type: 'inhaleEnd' });
         sfx.exhaleSoft();
-        this.stage.fx.emitExhale(this.stage.exhaleOrigin, RitualStage.swipeToDir(0, -1), this.cigSpec, .72);
+        this.stage.fx.emitExhale(this.stage.exhaleOrigin, RitualStage.swipeToDir(0, -1), this.cigSpec, .68);
       }, 420);
     } else if (this.director.phase === 'STUB') {
       this.dispatch({ type: 'stubTurn', radians: Math.PI });
       this.dispatch({ type: 'stubCommit' });
     }
+  },
+  fallbackStub() {
+    if (this.director && this.director.phase === 'SMOKE') this.dispatch({ type: 'beginStub' });
   },
 
   async consumeOnLight(): Promise<boolean> {
@@ -454,6 +482,8 @@ Page({
         endedEarly: result.endedEarly,
       },
       helpOpen: false,
+      showEndHint: false,
+      showHint: false,
     });
   },
 
@@ -478,7 +508,7 @@ Page({
     }
     this.destroyed = true;
     clearTimeout(this.openingTimer); clearTimeout(this.holdTimer); clearTimeout(this.lightTimer);
-    clearTimeout(this.stubTimer); clearTimeout(this.smokePoseTimer);
+    clearTimeout(this.stubTimer); clearTimeout(this.smokePoseTimer); clearTimeout(this.hintTimer); clearTimeout(this.endHintTimer);
     this.persistLighterWear();
     if (this.engine) this.engine.stop();
     if (this.stage) this.stage.dispose();
