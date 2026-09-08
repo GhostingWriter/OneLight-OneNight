@@ -1,5 +1,7 @@
 <view class="stage">
+  <image class="photo-bg" src="{{backgroundSrc}}" mode="aspectFill"></image>
   <canvas type="webgl" id="gl" class="gl" bindtouchstart="onTouchStart" bindtouchmove="onTouchMove" bindtouchend="onTouchEnd" bindtouchcancel="onTouchEnd"></canvas>
+  <view class="photo-grade"></view>
   <view class="vignette"></view>
   <view class="film-grain"></view>
 
@@ -10,23 +12,23 @@
 
   <view wx:if="{{opening}}" class="opening-copy serif">{{openingCopy}}</view>
 
-  <view wx:if="{{!opening && !summary && hint}}" class="gesture-hint serif">
+  <view wx:if="{{!opening && !summary && showHint}}" class="gesture-hint serif">
     <text>{{hint}}</text>
     <view class="hint-rule"></view>
   </view>
 
-  <view wx:if="{{!summary}}" class="shot-caption">
-    <view class="shot-name serif"><text>{{visualNo}}</text><text>{{visualName}}</text></view>
-    <view class="shot-rule"></view>
-    <view class="shot-copy">{{visualCaption}}</view>
+  <view wx:if="{{!opening && !summary && phase === 'SMOKE' && showEndHint}}" class="end-affordance">
+    <view class="end-chevron">⌄</view>
+    <view class="end-copy">向下放下</view>
   </view>
 
   <view wx:if="{{helpOpen && !summary}}" class="help-mask" catchtap="toggleHelp">
-    <view class="help-card">
-      <view class="help-eyebrow">{{visualNo}} · {{visualName}}</view>
+    <view class="help-card" catchtap="noop">
+      <view class="help-eyebrow">操作帮助</view>
       <view class="help-title serif">{{hint}}</view>
-      <view class="help-copy">直接在画面里的物件上操作。只有需要时，才使用下面的兜底动作。</view>
+      <view class="help-copy">直接在画面里的物件上操作；构图会引导动作，不需要寻找隐藏按钮。</view>
       <button class="help-action" bindtap="onFallbackTap">完成当前动作</button>
+      <button wx:if="{{phase === 'SMOKE'}}" class="help-action secondary" bindtap="fallbackStub">放下这一支</button>
       <view class="help-close" bindtap="toggleHelp">返回画面</view>
     </view>
   </view>
