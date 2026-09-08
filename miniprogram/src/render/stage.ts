@@ -1,6 +1,5 @@
-// Ritual V3 rebuilt from the approved six-frame preview.
-// Layout is authored in normalized portrait screen space; this stage translates
-// those visual targets into world-space poses for the selected real GLB assets.
+// Ritual V3 stage: photographic background lives in WXML; WebGL only renders
+// the real interactive props, contact shadow/reflection, flame and smoke.
 import * as THREE from 'three-platformize';
 import { CigaretteMesh } from './cigaretteMesh';
 import { LighterMesh } from './lighterMesh';
@@ -9,18 +8,18 @@ import { CigSpec, LighterSpec } from '../domain/types';
 import { makeEnvTexture } from './env';
 import { RitualHotspot } from '../game/ritualInput';
 import { loadAshtrayModel } from './assets/ashtrayModel';
-import { makeRitualV3BackdropTexture } from './ritualBackdrop';
+import { getSoftSpriteTexture } from './particleCore';
 import { RITUAL_V3_SHOTS, RitualVisualShot, ShotObjectPose } from './ritualV3Layout';
 
 export const RITUAL_LIGHTER_SCALE_BY_ID: Record<string, number> = {
-  brass: .72,
-  lighter1: .74,
-  lighter2: .72,
-  lighter3: .72,
-  lighter4: .74,
-  engraved: .72,
+  brass: .64,
+  lighter1: .66,
+  lighter2: .64,
+  lighter3: .64,
+  lighter4: .66,
+  engraved: .64,
 };
-export const RITUAL_ASHTRAY_SCALE = .70;
+export const RITUAL_ASHTRAY_SCALE = .66;
 
 export class RitualStage {
   private camera: THREE.PerspectiveCamera;
@@ -32,9 +31,9 @@ export class RitualStage {
   private emberLight: THREE.PointLight;
   private flameLight: THREE.PointLight;
   private envTex: THREE.Texture | null;
-  private backdropTex: THREE.Texture | null;
-  private backdrop: THREE.Mesh;
   private ashtray: THREE.Group;
+  private contactShadow: THREE.Sprite;
+  private wetReflection: THREE.Sprite;
 
   private currentShot: RitualVisualShot;
   private phase: string;
@@ -44,14 +43,17 @@ export class RitualStage {
   private cigScaleTarget: THREE.Vector3;
   private cigRotXTarget: number;
   private cigRotZTarget: number;
-
   private lighterTarget: THREE.Vector3;
   private lighterScaleTarget: THREE.Vector3;
   private lighterBaseScale: number;
-
   private ashtrayTarget: THREE.Vector3;
   private ashtrayScaleTarget: THREE.Vector3;
   private ashtrayReveal: number;
+
+  private shadowTarget: THREE.Vector3;
+  private shadowScaleTarget: THREE.Vector3;
+  private reflectionTarget: THREE.Vector3;
+  private reflectionScaleTarget: THREE.Vector3;
 
   private dragActive: boolean;
   private dragStartX: number;
@@ -70,7 +72,6 @@ export class RitualStage {
     this.camBaseZ = camera.position.z;
     this.pushIn = 0;
     this.envTex = null;
-    this.backdropTex = null;
     this.ashtray = ashtray || this.buildFallbackAshtray();
     this.currentShot = 'OPENING';
     this.phase = 'OPENING';
@@ -82,10 +83,15 @@ export class RitualStage {
     this.cigRotZTarget = 0;
     this.lighterTarget = new THREE.Vector3();
     this.lighterScaleTarget = new THREE.Vector3(1, 1, 1);
-    this.lighterBaseScale = .72;
+    this.lighterBaseScale = .64;
     this.ashtrayTarget = new THREE.Vector3();
     this.ashtrayScaleTarget = new THREE.Vector3(.001, .001, .001);
     this.ashtrayReveal = 0;
+
+    this.shadowTarget = new THREE.Vector3();
+    this.shadowScaleTarget = new THREE.Vector3(.001, .001, 1);
+    this.reflectionTarget = new THREE.Vector3();
+    this.reflectionScaleTarget = new THREE.Vector3(.001, .001, 1);
 
     this.dragActive = false;
     this.dragStartX = 0;
@@ -99,34 +105,38 @@ export class RitualStage {
     this.cig = new CigaretteMesh(cigSpec);
     scene.add(this.cig.group);
 
-    // Dark enough for the flame to own LIGHT, with real warm highlights on metal.
-    scene.background = new THREE.Color(0x090604);
-    scene.fog = new THREE.Fog(0x090604, 8.5, 18);
+    // Renderer is alpha-enabled; leave the scene clear so WXML's photographic
+    // plate remains untouched behind the WebGL objects.
+    scene.background = null;
     this.envTex = makeEnvTexture();
     scene.environment = this.envTex;
-    scene.add(new THREE.HemisphereLight(0x5b4b3d, 0x0b0806, .34));
-
-    this.keyLight = new THREE.SpotLight(0xffdfbd, 2.15, 18, .76, .94, 1);
+    scene.add(new THREE.HemisphereLight(0x57493c, 0x090706, .31));
+    this.keyLight = new THREE.SpotLight(0xffd8b3, 1.75, 18, .78, .95, 1);
     this.keyTarget = new THREE.Object3D();
     this.keyLight.target = this.keyTarget;
-    this.keyLight.position.set(2.0, 3.2, 5.1);
-    this.keyTarget.position.set(0, 0, 3.2);
-    this.fillLight = new THREE.PointLight(0xb7a28e, .32, 10);
-    this.fillLight.position.set(-2.3, .4, 4.5);
-    this.emberLight = new THREE.PointLight(0xf03a14, 0, 2.4);
-    this.flameLight = new THREE.PointLight(0xffa24a, 0, 3.4);
-    const rim = new THREE.DirectionalLight(0x8d7664, .82);
-    rim.position.set(-1.4, 2.8, -2.2);
+    this.keyLight.position.set(1.8, 3.0, 5.0);
+    this.keyTarget.position.set(0, -.1, 3.35);
+    this.fillLight = new THREE.PointLight(0xb09b86, .27, 10);
+    this.fillLight.position.set(-2.1, .25, 4.4);
+    this.emberLight = new THREE.PointLight(0xe73514, 0, 2.1);
+    this.flameLight = new THREE.PointLight(0xffa15a, 0, 2.6);
+    const rim = new THREE.DirectionalLight(0x846f60, .70);
+    rim.position.set(-1.4, 2.6, -2.0);
     scene.add(this.keyLight, this.keyTarget, this.fillLight, this.emberLight, this.flameLight, rim);
 
-    this.backdropTex = makeRitualV3BackdropTexture();
-    this.backdrop = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.05, 7.2),
-      new THREE.MeshBasicMaterial({ map: this.backdropTex, depthWrite: false, fog: false }),
-    );
-    this.backdrop.position.set(0, 0, -2.45);
-    this.backdrop.renderOrder = -2;
-    scene.add(this.backdrop);
+    const soft = getSoftSpriteTexture();
+    this.contactShadow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0x000000, transparent: true, opacity: .30,
+      depthWrite: false, depthTest: false,
+    }));
+    this.contactShadow.renderOrder = -1;
+    scene.add(this.contactShadow);
+    this.wetReflection = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0x9a5b2d, transparent: true, opacity: .055,
+      depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    }));
+    this.wetReflection.renderOrder = -1;
+    scene.add(this.wetReflection);
 
     this.ashtray.scale.setScalar(.001);
     scene.add(this.ashtray);
@@ -141,7 +151,7 @@ export class RitualStage {
     const results = await Promise.all([ashtrayPromise, LighterMesh.create(lighterSpec)]);
     const stage = new RitualStage(scene, camera, cigSpec, results[0]);
     stage.lighter = results[1];
-    stage.lighterBaseScale = RITUAL_LIGHTER_SCALE_BY_ID[lighterSpec.id] || .72;
+    stage.lighterBaseScale = RITUAL_LIGHTER_SCALE_BY_ID[lighterSpec.id] || .64;
     stage.lighter.group.scale.setScalar(stage.lighterBaseScale);
     stage.lighter.group.rotation.set(0, 0, 0);
     scene.add(stage.lighter.group);
@@ -152,13 +162,11 @@ export class RitualStage {
     return stage;
   }
 
-  /** Opening is visual only; Director remains on PICK behind it. */
   setOpeningPose() {
     this.phase = 'OPENING';
     this.setShot('OPENING');
   }
 
-  /** Gameplay phase -> approved visual frame. */
   setPhasePose(phase: string) {
     this.phase = phase;
     this.dragActive = false;
@@ -171,13 +179,11 @@ export class RitualStage {
     else if (phase === 'ARCHIVE') this.setShot('ARCHIVE');
   }
 
-  /** Magnetic final pose around the flame. */
   setLightContact(active: boolean) {
     if (this.phase !== 'LIGHT') return;
     this.setShot(active ? 'LIGHT_CONTACT' : 'LIGHT');
   }
 
-  /** Start direct manipulation from the currently authored pose. */
   beginCigDrag(x: number, y: number) {
     this.dragActive = true;
     this.dragStartX = x;
@@ -186,7 +192,6 @@ export class RitualStage {
     this.dragDepth = this.cigTarget.z;
   }
 
-  /** Weighted 72% direct manipulation: visible cigarette follows the finger. */
   updateCigDrag(x: number, y: number, width: number, height: number, weight?: number) {
     if (!this.dragActive || !width || !height) return;
     const w = weight === undefined ? .72 : weight;
@@ -197,10 +202,6 @@ export class RitualStage {
 
   endCigDrag() { this.dragActive = false; }
 
-  /**
-   * SMOKE -> STUB reveal. The tray follows the downward gesture instead of
-   * already occupying the quiet smoking frame.
-   */
   setStubReveal(progress: number) {
     if (this.phase !== 'SMOKE') return;
     const p = Math.max(0, Math.min(1, progress));
@@ -208,26 +209,21 @@ export class RitualStage {
     const pose = RITUAL_V3_SHOTS.STUB.ashtray!;
     const revealPose: ShotObjectPose = {
       anchor: 'stub',
-      screen: [pose.screen[0], .99 - (.99 - pose.screen[1]) * p],
+      screen: [pose.screen[0], 1.02 - (1.02 - pose.screen[1]) * p],
       z: pose.z,
       scale: Math.max(.001, pose.scale * p),
     };
     this.applyAshtrayPose(revealPose);
   }
 
-  /** Every-frame visual response. */
   update(dtSec: number, tMs: number, emberIntensity: number, flameLit: boolean) {
     this.emberLight.position.copy(this.cig.emberTipWorld());
-    const emberFlick = .87 + .09 * Math.sin(tMs * .017) + .04 * Math.sin(tMs * .049 + 1.1);
-    this.emberLight.intensity = emberIntensity * 2.8 * emberFlick;
+    const emberFlick = .89 + .075 * Math.sin(tMs * .017) + .035 * Math.sin(tMs * .049 + 1.1);
+    this.emberLight.intensity = emberIntensity * 2.25 * emberFlick;
     if (flameLit) {
       this.flameLight.position.copy(this.lighter.wickWorld());
-      this.flameLight.intensity = 2.25 * (.80 + .14 * Math.sin(tMs * .021) + .06 * Math.sin(tMs * .057 + 1.2));
+      this.flameLight.intensity = 1.35 * (.82 + .12 * Math.sin(tMs * .021) + .06 * Math.sin(tMs * .057 + 1.2));
     } else this.flameLight.intensity = 0;
-
-    // Barely perceptible city drift, much less than the old floating backdrop.
-    this.backdrop.position.x = Math.sin(tMs * .00011) * .035;
-    this.backdrop.position.y = Math.sin(tMs * .00008 + 1.3) * .018;
 
     const ease = Math.min(1, dtSec * this.stiffness);
     this.cig.group.position.lerp(this.cigTarget, ease);
@@ -238,6 +234,12 @@ export class RitualStage {
     this.lighter.group.scale.lerp(this.lighterScaleTarget, ease);
     this.ashtray.position.lerp(this.ashtrayTarget, ease);
     this.ashtray.scale.lerp(this.ashtrayScaleTarget, ease);
+    this.contactShadow.position.lerp(this.shadowTarget, ease);
+    this.contactShadow.scale.lerp(this.shadowScaleTarget, ease);
+    this.wetReflection.position.lerp(this.reflectionTarget, ease);
+    this.wetReflection.scale.lerp(this.reflectionScaleTarget, ease);
+    const reflectMat = this.wetReflection.material as THREE.SpriteMaterial;
+    reflectMat.opacity = this.shadowScaleTarget.x > .01 ? (.045 + (flameLit ? .055 : 0)) : 0;
 
     this.exhaleOrigin.copy(this.cig.group.localToWorld(this.exhaleLocal.set(0, .16, -.18)));
     this.lighter.update(dtSec);
@@ -245,12 +247,12 @@ export class RitualStage {
   }
 
   updateCamera(dtSec: number, tMs: number, inhaling: boolean) {
-    const target = inhaling && this.phase === 'SMOKE' ? .10 : 0;
-    this.pushIn += (target - this.pushIn) * Math.min(1, dtSec * 2.8);
+    const target = inhaling && this.phase === 'SMOKE' ? .075 : 0;
+    this.pushIn += (target - this.pushIn) * Math.min(1, dtSec * 2.5);
     this.camera.position.z = this.camBaseZ - this.pushIn;
-    // Keep the preview composition stable: life comes from smoke/flame, not camera wobble.
-    this.camera.position.x = Math.sin(tMs * .00015) * .004;
-    this.camera.position.y = Math.sin(tMs * .00019 + 2.0) * .003;
+    // Keep composition locked; movement should come from the object, fire and smoke.
+    this.camera.position.x = Math.sin(tMs * .00015) * .0015;
+    this.camera.position.y = Math.sin(tMs * .00019 + 2.0) * .0012;
   }
 
   projectHotspots(width: number, height: number): RitualHotspot[] {
@@ -266,8 +268,7 @@ export class RitualStage {
     const lighterCenter = this.lighter.group.localToWorld(new THREE.Vector3(0, this.lighter.interactionHeight * .50, 0));
     const cigCenter = this.cig.group.localToWorld(new THREE.Vector3(0, .63, 0));
     push('lighter', lighterCenter, .22);
-    // Deliberately generous wheel hit-area: interaction should not require pixel-perfect 3D picking.
-    push('wheel', this.lighter.wheelWorld().clone(), .17);
+    push('wheel', this.lighter.wheelWorld().clone(), .20);
     push('wick', this.lighter.wickWorld().clone(), .13);
     push('cigarette', cigCenter, .18);
     push('ember', this.cig.emberTipWorld().clone(), .14);
@@ -293,6 +294,7 @@ export class RitualStage {
     this.currentShot = shot;
     const spec = RITUAL_V3_SHOTS[shot];
     this.stiffness = spec.stiffness;
+    this.lighter.setStrikeFocused(shot === 'STRIKE');
     if (spec.cig) this.applyCigPose(spec.cig);
     if (spec.lighter) this.applyLighterPose(spec.lighter);
     if (spec.ashtray) {
@@ -303,6 +305,7 @@ export class RitualStage {
       this.ashtrayScaleTarget.setScalar(.001);
       this.ashtrayTarget.copy(this.screenToWorld(.5, 1.08, 3.7));
     }
+    this.applyGroundCue(shot, spec.lighter);
     if (snap) {
       this.cig.group.position.copy(this.cigTarget);
       this.cig.group.scale.copy(this.cigScaleTarget);
@@ -312,10 +315,28 @@ export class RitualStage {
       this.lighter.group.scale.copy(this.lighterScaleTarget);
       this.ashtray.position.copy(this.ashtrayTarget);
       this.ashtray.scale.copy(this.ashtrayScaleTarget);
+      this.contactShadow.position.copy(this.shadowTarget);
+      this.contactShadow.scale.copy(this.shadowScaleTarget);
+      this.wetReflection.position.copy(this.reflectionTarget);
+      this.wetReflection.scale.copy(this.reflectionScaleTarget);
       this.cig.group.updateMatrixWorld(true);
       this.lighter.group.updateMatrixWorld(true);
       this.ashtray.updateMatrixWorld(true);
     }
+  }
+
+  private applyGroundCue(shot: RitualVisualShot, pose?: ShotObjectPose) {
+    const onSurface = !!pose && (shot === 'OPENING' || shot === 'PICK' || shot === 'LIGHT' || shot === 'LIGHT_CONTACT');
+    if (!onSurface || !pose) {
+      this.shadowScaleTarget.set(.001, .001, 1);
+      this.reflectionScaleTarget.set(.001, .001, 1);
+      return;
+    }
+    const y = Math.min(.86, pose.screen[1] + (shot === 'LIGHT' || shot === 'LIGHT_CONTACT' ? .12 : .105));
+    this.shadowTarget.copy(this.screenToWorld(pose.screen[0], y, pose.z + .08));
+    this.shadowScaleTarget.set(.62 * pose.scale, .115 * pose.scale, 1);
+    this.reflectionTarget.copy(this.screenToWorld(pose.screen[0], Math.min(.91, y + .065), pose.z + .10));
+    this.reflectionScaleTarget.set(.30 * pose.scale, .20 * pose.scale, 1);
   }
 
   private applyCigPose(pose: ShotObjectPose) {
@@ -359,9 +380,8 @@ export class RitualStage {
     this.camera.updateMatrixWorld(true);
     const ndc = new THREE.Vector3(x * 2 - 1, 1 - y * 2, 0).unproject(this.camera);
     const dir = ndc.sub(this.camera.position).normalize();
-    const dz = dir.z;
-    if (Math.abs(dz) < .0001) return new THREE.Vector3(0, 0, z);
-    const distance = (z - this.camera.position.z) / dz;
+    if (Math.abs(dir.z) < .0001) return new THREE.Vector3(0, 0, z);
+    const distance = (z - this.camera.position.z) / dir.z;
     return this.camera.position.clone().add(dir.multiplyScalar(distance));
   }
 
@@ -394,8 +414,8 @@ export class RitualStage {
     this.fx.dispose();
     if (this.envTex) this.envTex.dispose();
     this.envTex = null;
-    if (this.backdropTex) this.backdropTex.dispose();
-    this.backdropTex = null;
+    (this.contactShadow.material as THREE.SpriteMaterial).dispose();
+    (this.wetReflection.material as THREE.SpriteMaterial).dispose();
   }
 
   static swipeToDir(dx: number, dy: number): THREE.Vector3 {
