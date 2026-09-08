@@ -14,7 +14,7 @@ This note records the changes made after comparing the six real-device screensho
 
 ## Fixes in this branch
 
-- Use the approved rainy-night photographic plate as the WXML background; WebGL is transparent above it.
+- Use a dedicated rainy-night photographic plate generated from the approved art direction as the WXML background; WebGL is transparent above it. The plate contains only rain, warm city bokeh and wet surface — no cigarette, lighter, flame or UI.
 - Add subtle contact shadow and warm wet-surface reflection cues beneath the lighter.
 - Recalibrate per-model wheel/wick anchors, especially the brass scan used in the real-device review.
 - Add a STRIKE-only visual wheel proxy for one-piece scan GLBs so an upward swipe visibly turns a wheel before sparks/fire.
